@@ -1,5 +1,126 @@
 # Registro de desenvolvimento
 
+<a id="encerramento-i4b"></a>
+
+## 2026-12-10 — Encerramento documental de I4b/I4b.1 (0.5.0)
+
+### Autorização e parecer final
+
+**Aprovado pelo usuário:** exclusivamente a consolidação documental de I4b/I4b.1 nos seis documentos vigentes e as verificações finais, sem código, testes, dependências, alteração de versão, commit ou avanço a I5/I6. **I4b/I4b.1 está tecnicamente concluído e aprovado**, versão **0.5.0**; **versionamento aguarda aprovação humana**.
+
+**Evidência da auditoria independente:** relatório integral já disponível em [I4B_FINAL_AUDIT.md](I4B_FINAL_AUDIT.md), parecer **`APPROVED`**, sem necessidade de nova rodada de hardening:
+
+| Achado | Classificação final |
+| --- | --- |
+| I4B-01 | RESOLVED |
+| I4B-02 | RESOLVED |
+| I4B-03 | RESOLVED |
+| I4B-04 | RESOLVED |
+| I4B-05 | RESOLVED |
+| I4B-06 | RESOLVED WITH ACCEPTED LIMITATION |
+| I4B-07 | RESOLVED |
+
+São **6 achados `RESOLVED`**, **1 `RESOLVED WITH ACCEPTED LIMITATION`**, **5 lacunas de testes tratadas** (interrupção em `completed`, argumentos inválidos, privacidade adicional, alvos especiais/limites e proveniência de recursos) e **nenhum novo bloqueador**: 0 CRITICAL, 0 HIGH, 0 MEDIUM e 0 LOW bloqueadores.
+
+### Proveniência das verificações
+
+- **Bloqueio na auditoria independente:** o launcher falhou antes do spawn, referenciando um executável antigo removido (`agy.*.old`); pytest/Git não foram reproduzidos pelo auditor. A causa é descrita como provável no relatório, sem confirmação adicional nesta consolidação.
+- **Fornecido pelo operador humano:** reprodução da suíte completa com **`727 passed in 4.48s`**, `git diff --check` limpo e `HEAD` em `49110fa`; não são execuções do auditor nem desta consolidação.
+- **Contagem consolidada:** **554** testes anteriores ao I4b + **128** I4b + **45** I4b.1 = **727 testes sintéticos aprovados**.
+- **Observado pelo agente nesta consolidação:** leitura integral dos 12 documentos obrigatórios, auditoria final disponível e `HEAD` inicial `49110fac82279043c294b74bd729c46617c1c5a7`. As alterações de implementação já presentes, inclusive arquivos não rastreados, foram preservadas. Resultados próprios das verificações finais são registrados abaixo, separadamente da execução do operador.
+
+### Limitações aceitas, dívidas opcionais e validação pendente
+
+Conforme as seções 4 e 9 da auditoria final, ficam **aceitas como dívidas técnicas opcionais**, sem necessidade de implementação para encerrar I4b/I4b.1:
+
+1. Resíduo de `I4B-06`: `SessionStorage.read` sem limite próprio, janela TOCTOU entre a leitura limitada e as leituras validadas, e uso de `SessionStorage._session_dir`. Eventual suporte a limites e resolução pública em `storage.py`/`json_io.py` exige incremento futuro autorizado; esses módulos permanecem protegidos.
+2. Recusa estrutural de múltiplas amostras `trigger="final"` (hoje somente a última é exibida).
+3. Subcomando CLI para `verify_report_pair` (hoje API).
+4. Reaproveitamento do Markdown já renderizado para evitar chamada redundante em `verify_report_pair`.
+5. `fsync` do diretório pai após `os.replace`.
+6. Avaliação experimental CA-* e relatórios sobre sessões reais, somente mediante autorização futura.
+
+Permanecem as limitações operacionais: validação exclusivamente sintética, nenhuma sessão real consolidada pelo agente, sem transação conjunta do par, sanitização heurística mitigada por allowlist e limites de arquivo que não equivalem a limites de RAM. **`experimental_evaluation = not_evaluated`**. O CA-04 integral, cenários adicionais de CA-07 e o experimento de 600 s continuam pendentes. **I5 e I6 permanecem não autorizados.**
+
+### Preservação do histórico e escopo
+
+Os registros de planejamento, autorização, implementação, auditoria original, hardening e auditoria final permanecem integrais e inalterados, incluindo [rascunho](I4B_PLAN_draft.md), [autorização](I4B_AUTHORIZATION.md), [plano consolidado](I4B_PLAN.md), [implementação](I4B_IMPLEMENTATION_REPORT.md), [auditoria](I4B_AUDIT.md), [correções](I4B_REVIEW_FIXES.md) e [auditoria final](I4B_FINAL_AUDIT.md). As entradas anteriores abaixo são históricas; menções à auditoria ainda pendente descrevem o estado na respectiva etapa.
+
+Arquivos atualizados nesta consolidação: `AGENTS.md`, `README.md`, `ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/REQUIREMENTS.md` e este registro. Nenhum acesso a gravações/dados privados, captura, sensor, dependência instalada, alteração de sistema, commit, fetch, pull ou push; I5/I6 não iniciados.
+
+### Verificações finais desta consolidação (observado pelo agente)
+
+| Comando ou conferência | Resultado nesta execução |
+| --- | --- |
+| `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -W error -p no:cacheprovider` | **`727 passed in 4.57s`**, código 0; validação sintética, distinta dos `4.48s` fornecidos pelo operador |
+| `git diff --check` | Código 0, sem apontamentos |
+| `git diff --check 49110fa` | Código 0, sem apontamentos |
+| `git status --short` | 8 modificados e 10 não rastreados; a implementação já estava presente; apenas os seis documentos autorizados foram alterados nesta consolidação |
+| `git rev-parse --short HEAD` | `49110fa`; HEAD completo inalterado: `49110fac82279043c294b74bd729c46617c1c5a7` |
+| Links relativos da documentação | **507 destinos em 19 documentos**, todos existentes; âncora explícita `encerramento-i4b` validada nos novos links |
+| SHA-256 antes/depois de 51 arquivos públicos | Apenas os seis documentos autorizados divergem; 45 arquivos preservados, incluindo código, testes, dependências e documentos históricos I4b |
+| Histórico deste registro | Conteúdo anterior integralmente preservado abaixo, sem reescrita |
+| Espaços finais nos seis documentos e em todos os arquivos não rastreados | **Uma ocorrência preexistente em `docs/I4B_PLAN_draft.md:1`**; demais arquivos sem apontamentos |
+
+**Ressalva documental observada:** a conferência direta de espaços finais sinalizou o espaço ao fim da primeira linha do rascunho histórico não rastreado e retornou código 1. Esse arquivo permanece byte a byte igual ao instantâneo inicial: sua correção está fora dos seis arquivos autorizados e contrariaria a preservação integral exigida. Os dois `git diff --check` não incluem arquivos não rastreados. A checagem de links foi concluída separadamente e passou. Esta ressalva de formatação não altera o parecer técnico da auditoria, nem foi ocultada como verificação integralmente limpa.
+
+**Estado de entrega:** consolidação documental concluída; aguardando aprovação humana para versionamento. Nenhum arquivo foi preparado no índice e nenhum commit foi criado.
+
+## 2026-12-10 — I4b.1: correções da auditoria do Report Builder (aguardando auditoria independente final)
+
+- **Fornecido pelo usuário:**
+  - auditoria independente do I4b, persistida integralmente em [I4B_AUDIT.md](I4B_AUDIT.md), com parecer `APPROVED WITH MINOR CHANGES` (0 CRITICAL, 0 HIGH, 2 MEDIUM, 5 LOW);
+  - autorização do hardening I4b.1: I4B-01 e I4B-02 obrigatórios; I4B-03 a I4B-05; I4B-06 e I4B-07 dentro dos contratos existentes.
+- **Observado pelo agente antes das alterações:** `HEAD` `49110fa`, suíte `682 passed`, instantâneo SHA-256 de 43 arquivos e coleta dos 682 IDs de teste.
+- **RED:**
+  - `tests/test_report_hardening.py` deu `26 failed, 19 passed`, registrado depois de corrigir uma fixture que o manifesto recusava;
+  - `grep` das quatro frases contraditórias de I4B-02 encontrou todas.
+- **GREEN:**
+  - correções em `report.py` e na documentação;
+  - `727 passed` (682 + 45), nenhum ID anterior perdido.
+- **REFACTOR:**
+  - limpeza de retorno e de tipos;
+  - fuzz fora da suíte com 5.000 corpos mutados, sem exceção em `_valid_document`;
+  - suíte três vezes `727 passed`;
+  - os 682 anteriores isolados também passaram.
+- **Detalhes:** matriz, evidências, limitações (resíduo do I4B-06 em `SessionStorage.read`, protegido) e desvios em [I4B_REVIEW_FIXES.md](I4B_REVIEW_FIXES.md).
+- **O que não foi feito:**
+  - nenhum dado real, FFmpeg/FFprobe, captura, GPU ou sensor;
+  - nenhuma instalação, commit, fetch, pull ou push;
+  - I5 e I6 não iniciados;
+  - versão mantida em 0.5.0.
+
+## 2026-12-10 — I4b: Report Builder (implementado; aguardando auditoria independente)
+
+### Autorização, baseline e correção de estado documental
+
+- **Fornecido pelo usuário:** autorização formal do I4b, persistida integralmente em [I4B_AUTHORIZATION.md](I4B_AUTHORIZATION.md) (D1–D8 respondidas; ajustes obrigatórios A01–A06). Plano original preservado em [I4B_PLAN_draft.md](I4B_PLAN_draft.md); plano aprovado consolidado em [I4B_PLAN.md](I4B_PLAN.md); a autorização prevalece sobre o rascunho.
+- **Observado pelo agente:** `HEAD` = `49110fac82279043c294b74bd729c46617c1c5a7` em `main`, igual à referência local `origin/main` (sem fetch); árvore limpa exceto `docs/I4B_PLAN_draft.md`; versão 0.4.0; suíte de baseline `554 passed`.
+- **Correção documental:** o I4a/I4a.1 **já está versionado e enviado em `49110fa`**; as menções anteriores a "versionamento/commit aguarda aprovação humana" referiam-se ao estado antes desse commit. `49110fa` é a baseline do I4b. A versão do README (0.3.0, desatualizada) passou a 0.5.0.
+
+### Entrega
+
+- `src/neuropilot_local/report.py` (novo): consolidação offline e somente leitura de `manifest.json`, `quality.json` e `resources.jsonl` em `report.json` (canônico) e `report.md` (derivado); `ReportOptions`, `ReportInterrupted`, `sanitize_text`, `render_markdown`, `verify_report_pair`, `report_session`.
+- `src/neuropilot_local/cli.py`: comando `report --root <raiz> <session_id> [--replace]`, saída compacta, aviso em stderr, erros sanitizados e mensagens de interrupção por fase (código 130). Demais comandos inalterados.
+- `src/neuropilot_local/__init__.py`: versão 0.5.0.
+- `tests/test_report.py` (novo): 128 casos sintéticos em `tmp_path`, com barreiras autouse contra subprocessos, `shutil.which`, `shutil.disk_usage`, psutil e `mss`.
+- Módulos protegidos (`quality.py`, `manifest.py`, `resources.py`, `recorder.py`, `session.py`, `storage.py`, `paths.py`, `json_io.py`, `config.py`, `errors.py`) e os 554 testes anteriores inalterados (SHA-256 comparado com o instantâneo prévio).
+
+### RED → GREEN → REFACTOR (observado pelo agente)
+
+- **RED 1:** `tests/test_report.py` escrito antes da implementação → erro de coleta `ImportError: cannot import name 'report' from 'neuropilot_local'`; com `--ignore=tests/test_report.py` → `554 passed`.
+- **RED 2:** esqueleto com nomes públicos levantando `NotImplementedError` → **127 failed, 555 passed** (554 anteriores + `test_cli_syntax_error_is_exit_2`, que passava pelo motivo errado: o subcomando ainda não existia e o argparse já devolvia 2).
+- **GREEN:** implementação de `report.py`, CLI e versão → 1 falha (`md_marker`: o marcador com digest adulterado não casava com o regex de 64 dígitos e era classificado `invalid_markdown`, não `mismatch`); regex relaxado para `[0-9a-f]+` → **682 passed** (554 anteriores + 128 novos); `--ignore=tests/test_report.py` → `554 passed`.
+- **REFACTOR:** estado do parser de `resources.jsonl` passou de atributo de classe compartilhado (`_ResourcesParser.last`) para atributo de instância; `_no_previous()` eliminou duplicação; a nota de falha de limpeza passou a usar tipo + `strerror` (sem `repr` do `OSError`) e o teste correspondente foi reforçado para recusar caminho do host nas notas (passa antes e depois: o `repr` não continha o nome do arquivo, portanto não é evidência RED). Suíte completa três vezes → `682 passed` em cada; `tests/test_report.py` → `128 passed`; `git diff --check` e `git diff --check 49110fa` → código 0.
+
+### Limitações
+
+- Validação exclusivamente sintética: nenhuma sessão real, gravação privada, `data/sessions/`, `configs/local/`, FFmpeg/FFprobe, captura, GPU ou sensor foi usado.
+- Não há transação atômica conjunta do par; dessincronização de `report.md` é possível após falha ou interrupção entre as substituições e é sinalizada, não reparada.
+- Limites de arquivo não são limites de memória; o JSON de `quality.json` (até 64 MiB) é carregado inteiro após a leitura limitada.
+- Critérios CA-* não são julgados; `experimental_evaluation` permanece `not_evaluated`.
+- Sem linter/mypy no ambiente; verificação de imports não usados feita por script AST local.
+
 ## 2026-12-10 — Encerramento técnico/formal de I4a e I4a.1
 
 ### Parecer da reauditoria final independente e escopo autorizado
@@ -11,7 +132,7 @@ A reauditoria independente final do **I4a / I4a.1** (relatório completo persist
 - **554 testes sintéticos aprovados** com `-W error`, zero falhas, zero ignorados: **372** anteriores ao I4a preservados + **182** específicos de qualidade (**67** I4a + **85** I4a.1 Claude Code + **30** I4a.1 rodada residual);
 - **Baseline `ee4ad5f` preservada** (gravador, monitoramento, manifestos, testes anteriores ao I4a e arquivos protegidos intactos; `git diff --check` e `git diff --check ee4ad5f` com saída `0`).
 
-**I4a e I4a.1 estão concluídos e encerrados tecnicamente.** Esta consolidação final abrange exclusivamente documentação (`docs/I4A_FINAL_AUDIT.md`, `AGENTS.md`, `README.md`, `ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/REQUIREMENTS.md` e este registro) e verificações finais da suíte/Git. Nenhuma alteração de código ou testes, acesso a `data/sessions/`, `configs/local/`, credenciais ou gravações privadas, instalação, commit, push ou início de I4b/I5/I6 foi realizado; o versionamento aguarda aprovação humana.
+**I4a e I4a.1 estão concluídos e encerrados tecnicamente.** Esta consolidação final abrange exclusivamente documentação (`docs/I4A_FINAL_AUDIT.md`, `AGENTS.md`, `README.md`, `ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/REQUIREMENTS.md` e este registro) e verificações finais da suíte/Git. Nenhuma alteração de código ou testes, acesso a `data/sessions/`, `configs/local/`, credenciais ou gravações privadas, instalação, commit, push ou início de I4b/I5/I6 foi realizado; o versionamento aguarda aprovação humana. (Atualização: o I4a/I4a.1 foi posteriormente versionado e enviado em `49110fa`.)
 
 ### Regra institucional acrescentada em `AGENTS.md`
 

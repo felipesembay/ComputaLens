@@ -133,7 +133,30 @@ Ver [auditoria original](I4A_AUDIT.md), [correções I4a.1](I4A_REVIEW_FIXES.md)
 
 O relatório separa resultado determinístico (`analysis` e seu digest) de metadados variáveis de execução. A sessão é travada com o lock do gravador; `quality.json` é escrito por `atomic_write_json` (prefixo `.quality-`), e o manifesto final permanece imutável e sem referência ao relatório. Matroska não armazena DTS: a ordem de decodificação (pacotes) é informativa, e a ordem de apresentação vem da saída do decodificador.
 
-Análise completa de decodificação e checksum após a gravação. Relatório consolida configuração, métricas, integridade, limites de medição e resultado por critério, distinguindo aprovado, reprovado e inconclusivo. Reprodução e dashboard não modificam o vídeo de origem.
+### Implementação I4b (Report Builder — tecnicamente concluído e aprovado com I4b.1)
+
+Ver [autorização](I4B_AUTHORIZATION.md), [plano consolidado](I4B_PLAN.md) e [relatório de implementação](I4B_IMPLEMENTATION_REPORT.md). Versão local 0.5.0.
+
+`report.py` consolida offline e somente em leitura `manifest.json` (via `SessionStorage.read`), `quality.json` e `resources.jsonl`, sem reexecutar FFmpeg/FFprobe, análise ou coletores e sem ler o vídeo. Camadas: leitores validados (abertura `O_NOFOLLOW|O_NONBLOCK` + `S_ISREG`, limites aplicados durante a leitura por `ReportOptions`, JSON estrito, `resources.jsonl` em fluxo com limites de bytes, linhas e tamanho por linha); núcleo determinístico (`_Builder` por allowlist, `report_digest` canônico, `render_markdown` puro que ignora `execution`); envoltório de sessão (lock do gravador, releitura e comparação do manifesto sob o lock, persistência dual). Estados por artefato (`present_valid`, `absent`, `invalid`, `unknown_schema`, `digest_mismatch`, `incomplete`, `missing_referenced`, `inconsistent`), `missing_information`, `inconsistencies` com códigos e `warnings_and_limitations` fixas (convenção estatística e semântica do código 0). Estatísticas de recursos somente sobre `tick`, com `quality.describe` (interpolação linear, desvio populacional, `Fraction`), grupos máquina/árvore/vídeo separados e amostra final à parte.
+
+Persistência sem transação conjunta: temporários `.report-md-*`/`.report-json-*` com `fsync`, substituição de `report.md` e depois de `report.json` (canônico); falha na segunda substituição preserva o JSON anterior e avisa possível dessincronização, sem reparo automático; falha na limpeza preserva a exceção original. `ReportInterrupted(phase)` (subclasse de `KeyboardInterrupt`) distingue `before_persistence`, `replacing_markdown`, `markdown_replaced`, `replacing_json` e `completed`. `verify_report_pair` é somente leitura, com estados `absent`, `missing_json`, `missing_markdown`, `invalid_json`, `invalid_markdown`, `mismatch` e `consistent`. O relatório não julga critérios CA-* e mantém `experimental_evaluation = not_evaluated`.
+
+**Hardening I4b.1** ([auditoria](I4B_AUDIT.md), [correções](I4B_REVIEW_FIXES.md)):
+
+- `provenance.resources.schema_version` é o inteiro lido no cabeçalho, ou `null`. `resources.origin.jsonl_file`/`jsonl_schema_version` só são preenchidos quando o arquivo é consolidado (`present_valid`/`incomplete`).
+- `_is_schema` e `_same` impedem que booleanos JSON valham como `0`/`1` em schemas, contexto do `quality.json`, contagens e `summary`.
+- `_Builder._counts` sanitiza chaves antes de somar.
+- Nomes de métricas fora da allowlist não entram em `inconsistencies`.
+- `_bounded_manifest` lê `manifest.json` com 64 MiB, sem links e somente arquivo regular, antes do `SessionStorage.read` sem limite. Fica um resíduo de troca entre leituras, coberto pela comparação de bytes sob o lock.
+- O limite por linha do JSONL conta o terminador só quando existe.
+- `verify_report_pair` valida `options`, normaliza o caminho com `normalize_root` e classifica como `invalid_json` um `report.json` cujo corpo não é rederivável por `render_markdown`.
+- A mensagem de falha na substituição de `report.json` distingue a existência ou não de JSON anterior.
+
+**Encerramento técnico em 2026-12-10:** parecer `APPROVED` na [auditoria independente final](I4B_FINAL_AUDIT.md), versão **0.5.0**, **727 testes aprovados** (554 anteriores + 128 I4b + 45 I4b.1), **6 achados `RESOLVED`**, **1 `RESOLVED WITH ACCEPTED LIMITATION` (`I4B-06`)**, **5 lacunas de testes tratadas** e **nenhum novo bloqueador** (0 CRITICAL, 0 HIGH, 0 MEDIUM e 0 LOW bloqueadores), sem nova rodada de hardening. O launcher bloqueou pytest/Git na auditoria independente; a reprodução pelo operador (`727 passed in 4.48s`) é evidência fornecida pelo operador, não reproduzida pelo auditor. **Versionamento aguarda aprovação humana; I5 e I6 permanecem não autorizados.**
+
+**Dívidas técnicas opcionais aceitas, sem implementação:** leitura limitada e resolução pública de diretório em `storage.py`/`json_io.py` para eliminar o resíduo do `I4B-06` (`SessionStorage.read` sem limite próprio, janela TOCTOU entre leituras e uso de `SessionStorage._session_dir`); recusa estrutural de múltiplas amostras `final`; CLI para `verify_report_pair`; reaproveitamento do Markdown já renderizado; `fsync` do diretório pai. Avaliação CA-* e relatórios de sessões reais continuam pendentes, sujeitos a autorização futura. Nenhum módulo protegido precisa ser alterado para este encerramento.
+
+A análise completa de decodificação e checksum ocorre após a gravação no I4a; o I4b consolida configuração, métricas, integridade e limites de medição, mantendo `experimental_evaluation = not_evaluated`. Resultados por critério CA-* continuam propostos para fase futura autorizada. Reprodução e dashboard permanecem propostos para I5, sem modificar o vídeo de origem.
 
 ## Privacidade e limites
 

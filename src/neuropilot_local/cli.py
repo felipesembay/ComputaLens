@@ -11,6 +11,7 @@ from .config import load_config, validate_config
 from .errors import NeuroPilotError
 from .quality import QUALITY_FILE, QualityDeps, analyze_session
 from .recorder import display_divergence, validate_capture_config
+from .report import REPORT_JSON, REPORT_MD, ReportInterrupted, report_session, sanitize_text
 from .resources import MonitoringDeps
 from .session import SessionManager
 from .storage import SessionStorage
@@ -46,7 +47,51 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument("--root", required=True)
     analyze.add_argument("session_id")
     analyze.add_argument("--replace", action="store_true", help=f"Refazer a análise e substituir {QUALITY_FILE}.")
+    report = commands.add_parser(
+        "report", help="Consolidar offline as evidências técnicas de uma sessão em relatório.",
+        description=f"Consolida offline manifest.json, {QUALITY_FILE} e resources.jsonl sem modificá-los nem "
+                    f"reexecutar análises, e grava {REPORT_JSON} (fonte canônica) e {REPORT_MD} (derivado). "
+                    "experimental_evaluation permanece not_evaluated. Códigos de saída: 0 quando o relatório é "
+                    "gerado (não aprova integridade, disponibilidade, critérios experimentais ou desempenho); "
+                    "1 em erro ou recusa; 2 em sintaxe inválida; 130 em interrupção pelo operador.")
+    report.add_argument("--root", required=True)
+    report.add_argument("session_id")
+    report.add_argument("--replace", action="store_true",
+                        help=f"Substituir {REPORT_JSON} e {REPORT_MD} existentes (sem transação conjunta).")
     return parser
+
+
+REPORT_INTERRUPT_MESSAGES = {
+    "before_persistence": "Geração de relatório cancelada pelo operador antes de substituir arquivos; relatórios "
+                          "anteriores, se existiam, permanecem preservados.",
+    "replacing_markdown": "Geração de relatório interrompida durante a substituição de report.md; o estado final do "
+                          "par não pode ser determinado (report.json anterior não foi substituído; report.md pode "
+                          "estar dessincronizado). Verifique o par e reexecute com --replace.",
+    "markdown_replaced": "Geração de relatório interrompida após substituir report.md e antes de report.json: o "
+                         "report.json anterior (fonte canônica) foi preservado, mas report.md pode estar "
+                         "dessincronizado. Reexecute com --replace.",
+    "replacing_json": "Geração de relatório interrompida durante a substituição de report.json; o estado final não "
+                      "pode ser determinado e report.md pode estar dessincronizado da fonte canônica. Verifique o par "
+                      "e reexecute com --replace.",
+    "completed": "Interrupção recebida após gravar report.md e report.json; verifique o par antes de usá-lo.",
+}
+REPORT_INTERRUPT_UNKNOWN = ("Geração de relatório interrompida; o estado dos relatórios não pode ser determinado. "
+                            "Verifique o par e reexecute com --replace se necessário.")
+
+
+def _report_result(document: dict[str, Any], session_id: str) -> dict[str, Any]:
+    """Compact stdout summary; exit code 0 only means the report was generated (A06)."""
+    body = document["report"]
+    statuses = {name: entry["status"] for name, entry in body["artifacts"].items()}
+    flagged = [f"{name}={status}" for name, status in statuses.items() if status != "present_valid"]
+    count = len(body["inconsistencies"])
+    if flagged or count:
+        print(f"Aviso: relatório gerado; artefatos não plenamente válidos: {', '.join(flagged) or 'nenhum'}; "
+              f"{count} inconsistência(s) registrada(s). O código 0 indica apenas a geração do relatório.",
+              file=sys.stderr)
+    return {"session_id": session_id, "report_files": [REPORT_JSON, REPORT_MD],
+            "report_digest": document["report_digest"], "artifacts": statuses,
+            "inconsistencies_count": count, "experimental_evaluation": body["experimental_evaluation"]}
 
 
 PROTECTIVE_EXIT = 3
@@ -103,16 +148,23 @@ def main(argv: Sequence[str] | None = None) -> int:
                       "analysis_digest": report["analysis_digest"],
                       "checks": {name: check["status"] for name, check in report["analysis"]["checks"].items()},
                       "reproducibility": report["reproducibility"]["status"]}
+        elif args.command == "report":
+            document = report_session(args.root, args.session_id, replace=args.replace)
+            result = _report_result(document, args.session_id)
         else:
             storage = SessionStorage(args.root)
             result = storage.catalog() if args.command == "list" else storage.read(args.session_id)
         print(json.dumps(result, ensure_ascii=True, indent=2, allow_nan=False))
         return 0
     except (NeuroPilotError, OSError) as exc:
-        print(f"Erro: {exc}", file=sys.stderr)
+        message = sanitize_text(str(exc)) if args.command == "report" else str(exc)  # No host paths (A03).
+        print(f"Erro: {message}", file=sys.stderr)
         return 1
-    except KeyboardInterrupt:
-        if args.command == "record":
+    except KeyboardInterrupt as exc:
+        if args.command == "report":
+            phase = exc.phase if isinstance(exc, ReportInterrupted) else None
+            print(REPORT_INTERRUPT_MESSAGES.get(phase, REPORT_INTERRUPT_UNKNOWN), file=sys.stderr)  # type: ignore[arg-type]
+        elif args.command == "record":
             print("Operação cancelada antes do início da captura; se houver registro created, confira o catálogo.",
                   file=sys.stderr)
         elif args.command == "analyze":
