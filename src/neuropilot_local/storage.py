@@ -74,10 +74,10 @@ class SessionStorage:
         reject_symlinks(target)
         atomic_write_json(target, data)
 
-    def create(self, config: Configuration, *, recording: bool = False) -> dict[str, Any]:
+    def create(self, config: Configuration, *, recording: bool = False, schema_version: int = 2) -> dict[str, Any]:
         if config.sessions_root != self.root:
             raise ValidationError("configuração: raiz difere do diretório autorizado.")
-        data = validate_manifest(new_manifest(config, recording=recording))
+        data = validate_manifest(new_manifest(config, recording=recording, schema_version=schema_version))
         session_dir = self._session_dir(data["session_id"])
         self._check_location(data, session_dir)
         reject_symlinks(self.root)
@@ -97,7 +97,7 @@ class SessionStorage:
         previous = self.read(data["session_id"])  # No implicit creation, repair or migration.
         if data["schema_version"] != previous["schema_version"]:
             raise ValidationError("manifesto: migração implícita de esquema não é permitida.")
-        if data["schema_version"] == 2:
+        if data["schema_version"] in (2, 3):
             transitions = {
                 "created": {"created", "recording", "failed", "interrupted"},
                 "recording": {"recording", "stopping", "failed", "interrupted"},

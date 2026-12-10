@@ -150,6 +150,7 @@ class StopResult:
     returncode: int
     forced: bool
     elapsed_seconds: float
+    signaled: bool = False  # False when the child had already exited before stop().
 
 
 class VideoRecorder:
@@ -161,6 +162,11 @@ class VideoRecorder:
         self._lock = threading.Lock()  # Guards _diagnostic between the drain thread and readers.
         self._result: StopResult | None = None
         self._stop_error: NeuroPilotError | None = None
+        self._signal_lock = threading.Lock()  # Serializes protective requests with stop().
+        self._stopping = False
+        self._graceful_requested = False
+        self.stop_requested_at: float | None = None  # Monotonic time of the first stop request.
+        self.exit_observed_at: float | None = None   # Monotonic time the exit was first observed.
 
     def _drain(self) -> None:
         try:
@@ -181,7 +187,28 @@ class VideoRecorder:
         self._reader.start()
 
     def wait(self, timeout: float) -> int:
-        return self.process.wait(timeout=timeout)
+        code = self.process.wait(timeout=timeout)
+        self._observe_exit()
+        return code
+
+    def _observe_exit(self) -> None:
+        if self.exit_observed_at is None:
+            self.exit_observed_at = time.monotonic()
+
+    def request_graceful_stop(self) -> bool:
+        """Thread-safe single SIGINT for protective stops (storage guard); stop() still owns shutdown."""
+        with self._signal_lock:
+            if self.process is None or self._stopping or self._graceful_requested:
+                return False
+            if self.process.poll() is not None:
+                return False
+            self._graceful_requested = True
+            self.stop_requested_at = time.monotonic()
+            try:
+                self.process.send_signal(signal.SIGINT)
+            except ProcessLookupError:
+                pass
+            return True
 
     def diagnostic(self) -> str:
         if self._reader is not None and self._reader.ident is not None:
@@ -198,9 +225,16 @@ class VideoRecorder:
             raise self._stop_error  # Unconfirmed SIGKILL is not retried with another 9.5 s cycle.
         if self.process is None:
             raise NeuroPilotError("Gravador não iniciado.")
+        with self._signal_lock:
+            self._stopping = True  # No protective SIGINT may interleave with the escalation below.
         started = time.monotonic()
         forced = False
         code = self.process.poll()
+        signaled = code is None
+        if code is not None:
+            self._observe_exit()
+        elif self.stop_requested_at is None:
+            self.stop_requested_at = started
         previous_handlers: dict[int, Any] = {}
         if threading.current_thread() is threading.main_thread():
             for requested_signal in (signal.SIGINT, signal.SIGTERM):
@@ -215,13 +249,14 @@ class VideoRecorder:
                         pass
                     try:
                         code = self.process.wait(timeout=timeout)
+                        self._observe_exit()
                         break
                     except subprocess.TimeoutExpired:
                         if action == signal.SIGKILL:
                             self._stop_error = NeuroPilotError(
                                 "FFmpeg não confirmou encerramento após SIGKILL; verifique processos manualmente.")
                             raise self._stop_error
-            self._result = StopResult(code, forced, time.monotonic() - started)
+            self._result = StopResult(code, forced, time.monotonic() - started, signaled)
             return self._result
         finally:
             for requested_signal, handler in previous_handlers.items():

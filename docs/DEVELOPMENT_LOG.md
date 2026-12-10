@@ -1,5 +1,156 @@
 # Registro de desenvolvimento
 
+## 2026-12-10 — Consolidação técnica de I3 e I3.1 (validação prática pendente)
+
+### Parecer da auditoria independente e escopo (evidência fornecida pelo usuário)
+
+O usuário informou que a auditoria independente realizada pelo Claude Code sobre o **I3/I3.1** emitiu parecer **`APPROVED`**, confirmando:
+
+- **372 testes aprovados**, zero falhas e zero testes ignorados;
+- **113 testes** introduzidos no I3/I3.1 (88 no I3 + 25 novos no I3.1), com os 259 anteriores preservados;
+- Oito achados (`I3-01` a `I3-08` de [I3_REVIEW_FIXES.md](I3_REVIEW_FIXES.md)) resolvidos e nenhuma regressão identificada;
+- Arquivos protegidos preservados e `git diff --check` aprovado.
+
+Esses resultados da auditoria são **evidência fornecida pelo usuário**, separada das verificações do agente abaixo. Autorização desta etapa: **exclusivamente documentação** (consolidar aprovação técnica do I3/I3.1, registrar validação prática pendente, dívida técnica opcional, semântica de `status="complete"` e procedimento de validação de 60 s para o operador), suíte sintética completa e `git diff --check`. Nenhuma alteração de código ou testes, instalação, consulta a hardware/sensores, captura, início de I4 ou commit foi autorizada.
+
+### Semântica consolidada de telemetria e critérios experimentais
+
+- `monitoring.resources.status == "complete"` descreve exclusivamente a **conclusão da escrita dos registros** em `resources.jsonl` (cabeçalho, amostras coletadas, amostra final e resumo gravados sem timeout da thread nem erro de escrita/loop) — **não** afirma disponibilidade integral de todas as métricas coletadas. A disponibilidade real de cada métrica ou fonte deve ser verificada em `valid_samples_by_metric`, `availability_by_metric`, `effective_coverage_by_metric`, `unavailable` e `collector_errors`.
+- `written_samples` representa amostras cuja escrita e `flush` ocorreram sem erro de E/S no processo (com `fsync` do arquivo no fechamento, D7), sem constituir garantia absoluta de durabilidade contra perda de energia ou `fsync` do diretório.
+- `recording.experimental_evaluation` permanece estritamente `"not_evaluated"`. Nenhum critério CA-01 a CA-09 é julgado automaticamente pelo gravador ou pela CLI.
+
+### Dívida técnica registrada (melhorias opcionais, sem implementação)
+
+- **Recuperação explícita de sessões presas:** tratamento explícito para sessões interrompidas por `SIGKILL` do próprio NeuroPilot ou falha na escrita final (`recording`/`stopping`/encerramento não confirmado) — sub-incremento separado, não autorizado.
+- **Consolidação global das barreiras sintéticas:** unificar em `tests/conftest.py` a barreira de `mss`/`mss.exception` e `shutil.which` (atualmente mantidas em fixtures locais de `test_recording.py`, `test_resources.py` e `test_monitoring_lifecycle.py`, preservando `tests/conftest.py` intocado desde `fe3f13b`).
+- **Resolução explícita de display X11:** evoluir seleção de display com precedência explícita sem troca silenciosa de display ou monitor.
+- **Limitações de sensores e sistema de arquivos:** `disk_usage` bloqueante em montagens travadas (hoje mitigado apenas por `status="unresponsive"` da guarda), deduplicação de memória compartilhada no RSS somado e coleta de VRAM por processo.
+- **Refinamento futuro de resumo de disponibilidade:** eventual indicador consolidado de completude de sensores, mantendo hoje `monitoring.resources.status="complete"` estritamente para a conclusão da escrita dos registros.
+
+### Procedimento preparado para validação prática do operador (NÃO executado pelo agente)
+
+**Objetivo:** realizar uma gravação manual monitorada de **60 segundos** em simulador esportivo civil, no ambiente Ubuntu 24.04/X11 do operador, para validar em hardware real o fluxo I3/I3.1 (manifesto v3, `resources.jsonl`, guarda de armazenamento e encerramento controlado) sem alterar configurações do sistema nem instalar dependências.
+
+**Pré-condições (conferir antes de iniciar):**
+
+1. Confirmar display ativo da sessão X11 (`echo $DISPLAY`) e conferir que a configuração privada `configs/local/record.json` (protegida por `.gitignore:66:/configs/local/`) aponta para o display correto, monitor/região autorizados, `sessions_root` correto (`../../data/sessions`) e limiares de `storage` (`min_free_bytes`, `reserve_bytes`, `video_budget_bytes`) coerentes com o volume de destino.
+2. Opcionalmente, verificar quais campos o driver NVIDIA expõe neste host com uma consulta única: `nvidia-smi --help-query-gpu | grep -E '^"(index|utilization\.gpu|memory\.used|memory\.total|temperature\.gpu|utilization\.encoder|encoder\.stats\.(sessionCount|averageFps))"'`.
+3. Abrir o simulador esportivo civil na região configurada (pilotagem manual; sem coleta de controles).
+
+**Execução da gravação (em primeiro plano, a partir da raiz do repositório):**
+
+```bash
+PYTHONPATH=src neuropilot/bin/python -m neuropilot_local record \
+  --config configs/local/record.json \
+  --duration 60 \
+  --confirm-capture
+```
+
+Registrar o código de saída do comando (`echo $?`), mensagens em `stderr` (eventuais avisos de display, guarda degradada ou sinal adiado) e o `session_id` retornado no JSON em `stdout`.
+
+**Checklist de verificação posterior (substituir `<UUID>` pelo `session_id` gerado):**
+
+1. **Existência e integridade do vídeo:** confirmar `data/sessions/<UUID>/recording.mkv` não vazio (`ls -lh`), inspecionar stream/duração/frames via `ffprobe -v error -protocol_whitelist file -show_streams -show_format -count_frames -of json data/sessions/<UUID>/recording.mkv` e executar decodificação integral externa por CPU via `ffmpeg -v error -protocol_whitelist file -i data/sessions/<UUID>/recording.mkv -map 0:v:0 -f null -` (esperado: código de retorno `0` e `stderr` vazio).
+2. **Existência do manifesto v3:** confirmar `data/sessions/<UUID>/manifest.json` legível por `PYTHONPATH=src neuropilot/bin/python -m neuropilot_local show --root data/sessions <UUID>`, verificando `"schema_version": 3`, `versions.application == "0.3.0"` e `artifacts` contendo `diagnostic`, `video` e `resources`.
+3. **Existência e legibilidade de `resources.jsonl`:** confirmar `data/sessions/<UUID>/resources.jsonl` não vazio e parseável linha a linha em JSON, começando por `"kind": "header"`, seguido por registros `"kind": "sample"` (`trigger` `"tick"` e `"final"`) e terminando por `"kind": "summary"`.
+4. **Disponibilidade das métricas:** inspecionar `valid_samples_by_metric`, `availability_by_metric` e `effective_coverage_by_metric` no manifesto e no `summary` do JSONL (conferindo se métricas de CPU/RAM/GPU/disco/vídeo tiveram valores válidos numéricos e se qualquer campo não suportado pelo driver aparece como `0` / `0.0` ou `null`, nunca zero substituto nas amostras).
+5. **Cobertura temporal dos registros:** conferir `expected_samples` (próximo de 60 para intervalo de 1 s), `attempted_samples`, `written_samples` (`samples`), `missed` e `temporal_coverage` (`coverage = written_samples / expected_samples`), lembrando que `status == "complete"` indica conclusão da escrita dos registros e não disponibilidade integral de todas as métricas.
+6. **Coerência entre manifesto e JSONL:** conferir se `manifest.monitoring.resources` coincide exatamente com os campos equivalentes da linha `"kind": "summary"` de `resources.jsonl`, se o número de linhas `"kind": "sample"` com `trigger == "tick"` coincide com `written_samples` e se `final_samples` coincide com a presença da linha `trigger == "final"`.
+7. **Diagnósticos de indisponibilidade:** inspecionar `header.gpu_fields`, `header.gpu_unsupported_fields`, `header.gpu_unavailable`, `header.host_unavailable`, `summary.errors_by_source`, `summary.collector_errors`, `unavailable`/`errors` nas amostras, `monitoring.storage_guard` (`status`, `degraded`, `failed_checks`, `min_free_bytes_observed`, `trigger`, `last_error`), `monitoring.budget` (`final_video_bytes`, `exceeded`) e `data/sessions/<UUID>/ffmpeg.log`.
+8. **Estado final da sessão e ausência de órfãos:** conferir `state == "completed"`, `recording.stop_reason` (`"duration"` em execução normal, código CLI `0`; ou `"storage"`/`"guard_unavailable"`, código CLI `3`), `returncode`, `forced == false`, `stop_requested`, `shutdown_seconds` (`null` em término por duração), `experimental_evaluation == "not_evaluated"` e confirmar via `ps -ef | grep -E 'ffmpeg|nvidia-smi'` que não restaram subprocessos órfãos.
+
+**Observação:** o agente **não executou** este procedimento; resultados futuros deverão ser relatados pelo operador e registrados sob a categoria "evidência fornecida pelo usuário, não reproduzida pelo agente".
+
+### Verificações desta consolidação (observado pelo agente)
+
+- `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -W error -p no:cacheprovider` → **372 aprovados, 0 reprovados, 0 ignorados, 2,17 s**; `git diff --check fe3f13b` → saída 0; conferência de links locais e espaços finais nos oito documentos sem apontamentos.
+- Conferência SHA-256 antes/depois confirmou que **zero** arquivos de código (`src/neuropilot_local/*.py`), testes (`tests/*.py`), relatórios (`docs/I1_REVIEW_FIXES.md`, `docs/I2_REVIEW_FIXES.md`, `docs/I3_REVIEW_FIXES.md`) ou artefatos protegidos foram modificados nesta consolidação.
+- Nenhuma dependência instalada, nenhum acesso a hardware/sensores/vídeos privados, nenhum commit criado e I4 não iniciado.
+
+## 2026-12-10 — I3.1: correções da auditoria independente do I3 (histórico)
+
+### Autorização, papel e base
+
+Após a auditoria independente do I3 emitir parecer **`APPROVED WITH MINOR CHANGES`** (0 CRITICAL, 0 HIGH, 3 MEDIUM e 5 LOW), o usuário autorizou o Antigravity a assumir temporariamente o papel de implementador exclusivamente para o **I3.1** (achados `I3-01` a `I3-08`), preservando o relatório da auditoria em [I3_REVIEW_FIXES.md](I3_REVIEW_FIXES.md). Base: commit `fe3f13b` com as alterações não commitadas do I3 preservadas. Não autorizados: validação em hardware real (`nvidia-smi`, `psutil` real, X11, GPU), captura, acesso a vídeos/configurações privadas, instalação de dependências, commits, recuperação explícita ou I4.
+
+### Ciclo RED → GREEN → REFACTOR (observado pelo agente)
+
+Comando da suíte: `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -W error -p no:cacheprovider`.
+
+- **Baseline:** **347 aprovados, 0 reprovados, 0 ignorados, 1,96 s** (259 anteriores ao I3 + 88 do I3).
+- **RED (25 casos novos adicionados a `tests/test_resources.py` e `tests/test_monitoring_lifecycle.py` antes de alterar o runtime):** **17 reprovados, 355 aprovados, 2,56 s**. Os 17 reprovados comprovaram os oito achados (`I3-01`: 5, `I3-02`: 1, `I3-03`: 2, `I3-04`: 1, `I3-05`: 1, `I3-06`: 2, `I3-07`: 1, `I3-08`: 4); os outros 8 casos novos (invariantes de validação v3) já levantavam `ValidationError` por chaves ainda desconhecidas antes da extensão do esquema.
+- **GREEN inicial:** **371 aprovados, 1 reprovado, 2,27 s**. A única falha foi em `test_v3_transitions_and_final_immutability`, que incrementava apenas `samples += 1` sem ajustar `written_samples`/`attempted_samples`, sendo bloqueado pela nova invariante de esquema antes da checagem de imutabilidade em `SessionStorage.write_manifest`; o teste foi atualizado para manter o documento modificado válido no esquema (atualizando os três contadores juntos) e continuar exercitando a imutabilidade final. Em `test_monitor_schedule_header_samples_summary`, a asserção de dicionário exato foi ampliada para validar os novos campos de qualidade de telemetria.
+- **REFACTOR / verificação final:** adicionada checagem simétrica em `manifest.py` exigindo fração não nula quando o denominador (`expected_samples` ou `written_samples`) é positivo. Suíte completa executada **3 vezes consecutivas** com `-W error`: **372 aprovados, 0 reprovados, 0 ignorados** (2,15 s; 2,17 s; 2,20 s).
+
+### Achados tratados (I3-01 a I3-08)
+
+| ID | Gravidade | Correção aplicada | Regressões |
+| --- | --- | --- | --- |
+| I3-01 | MEDIUM | `resources.py`: verificar `thread.ident is not None` antes de `join()` em `GpuStream.stop`, `ResourceMonitor.stop` e `StorageGuard.stop` | Falha em `Thread.start()` nos 3 componentes + `SessionManager.record()` com parada normal e `SIGKILL` não confirmado (5) |
+| I3-02 | MEDIUM | `resources.py`: contabilizar `attempted_samples`, `written_samples` (`samples`) e `written_records` separadamente; 0 amostras escritas com erro de escrita → `status="failed"` e `written_samples=0` | Falha de escrita logo após cabeçalho (1) |
+| I3-03 | MEDIUM | `resources.py` e `manifest.py`: distinguir explicitamente `expected_samples`, `attempted_samples`, `written_samples`, `missed`, `valid_samples_by_metric`, `temporal_coverage`, `availability_by_metric`, `effective_coverage_by_metric`; denominadores zero → `null`; cabeçalho/docs separam escrita bem-sucedida de durabilidade contra perda de energia; `experimental_evaluation` mantido como `not_evaluated` | Cobertura temporal vs disponibilidade vs efetiva, denominadores zero, `psutil` ausente e 8 invariantes v3 no manifesto (10) |
+| I3-04 | LOW | `resources.py`: `StorageGuard._run()` atualiza `failed_checks += 1` e `last_error` sob `self._lock` (e `status` sincronizado em `start`/`stop`), mantendo `degraded=true` | Exceção na thread da guarda (1) |
+| I3-05 | LOW | `session.py`: `_finalize()` lê `trigger` do snapshot congelado em `data["monitoring"]["storage_guard"]["trigger"]` | Mutação tardia do atributo vivo após `_stop_monitoring()` (1) |
+| I3-06 | LOW | `cli.py` e `README.md`: código 3 informa `"critérios experimentais permanecem não avaliados (parada antecipada)"`; seção I2 do `README.md` reconciliada com I3 (v3 e código 3) | Mensagem e código 3 para `storage` e `guard_unavailable` (2) |
+| I3-07 | LOW | `tests/test_monitoring_lifecycle.py`: `forbid_real_sensors` bloqueia `mss`/`mss.exception` com `AssertionError` e bloqueia `shutil.which` | Chamada direta a `monitor_geometry` e `shutil.which` (1) |
+| I3-08 | LOW | `manifest.py` e `resources.py`: `budget.exceeded` exige `type(...) is bool`; `HostCollector._tree` classifica `AccessDenied` como `access_denied` (distinto de `process_gone`) | `budget.exceeded` com `0`/`1` e `AccessDenied` em `ffmpeg`/`smi` (4) |
+
+### Verificações
+
+- `git diff --exit-code fe3f13b -- requirements.txt .gitignore pytest.ini configs/i1.example.json tests/conftest.py tests/test_cli.py tests/test_config.py tests/test_storage.py tests/test_hardening.py tests/test_r01.py tests/test_recording.py docs/I1_REVIEW_FIXES.md docs/I2_REVIEW_FIXES.md src/neuropilot_local/config.py src/neuropilot_local/errors.py src/neuropilot_local/json_io.py src/neuropilot_local/paths.py` → saída 0.
+- `tests/output/test_nvenc.mp4` preservado com `25.328.802` bytes; `src/controller/` e `src/dataset/` vazios.
+- `git diff --check fe3f13b`, espaços finais nos arquivos não rastreados e links locais dos documentos conferidos sem apontamentos.
+
+### Limitações
+
+Validação exclusivamente sintética: nenhuma consulta real ao `nvidia-smi`, `psutil`, disco real fora de `tmp_path`, X11 ou NVENC. `written_samples` indica escrita e `flush` sem erro de E/S no processo (com `fsync` do arquivo no fechamento, D7), não garantia absoluta de durabilidade contra perda de energia ou `fsync` do diretório. `experimental_evaluation` permanece `"not_evaluated"`. Sem instalação, commit, recuperação explícita ou I4; aguarda revisão e aprovação humana.
+
+## 2026-12-10 — I3: monitoramento de recursos, proteção de armazenamento e resiliência (histórico pré-I3.1)
+
+### Autorização e base
+
+Base: `fe3f13b` (encerramento de I2/I2.1), igual a `origin/main`, árvore limpa. O usuário aprovou o plano técnico do I3 com as decisões D1–D10: D1 psutil; D2 `nvidia-smi -lms` contínuo, com encerramento previsível e métricas desatualizadas identificadas; D2b várias GPUs; D3 manifesto v3 compatível com v1/v2; D4 parada protetiva como `completed` mantendo integridade, motivo e critérios experimentais separados; D5 recusa sem sessão; D6 corrigir A e B, recuperação explícita como sub-incremento separado; D7 `fsync` no fechamento; D8 revisado (comportamento conservador e testável para guarda indisponível); D9 orçamento excedido registrado; D10 validação real condicionada a autorização posterior. A mensagem de autorização chegou truncada após "A cobertura deve"; o trecho legível foi seguido, com cobertura guiada por requisitos e riscos.
+
+Não houve captura, execução de `nvidia-smi`, leitura real de psutil/sensores, acesso a vídeos, rede, instalação ou commit. psutil 7.2.2 já estava fixado em `requirements.txt` e instalado no ambiente virtual; o agente apenas consultou a versão.
+
+### Decisões de implementação do agente (para revisão)
+
+- **D8 concretizado:** a guarda verifica a cada 0,5 s; medição indisponível por ≥ 5 s contínuos para a gravação com motivo `guard_unavailable`; exceção na thread da guarda também para; falhas transitórias ficam como `degraded=true` com contagem, maior intervalo sem medição e último erro. Preflight sem medição recusa a gravação.
+- **Código de saída 3** na CLI para vídeo íntegro encerrado pela proteção de armazenamento (`storage`/`guard_unavailable`), distinto de 0 (normal) e 1 (falha).
+- **Compatibilidade:** `SessionManager` sem `monitoring` mantém o contrato v2 de I2 (os 259 testes anteriores dependem dele); a CLI `record` sempre passa `MonitoringDeps()` e grava v3.
+- A guarda roda em thread própria e envia um único SIGINT ao FFmpeg via `request_graceful_stop`; a espera única do I2 (duração + 10 s) foi mantida. O gatilho é gravado antes do sinal, para que a causa nunca apareça depois do efeito.
+
+### Ciclo RED → GREEN → REFACTOR (observado pelo agente)
+
+Comando: `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -p no:cacheprovider`.
+
+- Baseline: **259 aprovados, 0 reprovados, 0 ignorados, 1,24 s**.
+- Um rascunho de `resources.py` foi escrito antes dos testes. Para obter RED válido, os testes foram executados (1) com o módulo retirado da árvore: **2 erros de coleta**, 259 anteriores aprovados; (2) com o módulo presente e sessão/manifesto/recorder/CLI ainda inalterados: **47 reprovados, 299 aprovados** (346 coletados). Das 47, 40 eram do ciclo de vida ainda não implementado e 7 revelaram um defeito real no rascunho: `GpuStream.sample` lançava `KeyError` para campo não consultado (corrigido para `not_queried`).
+- Defeitos encontrados durante o GREEN: registro v3 `created` reprovado pela própria validação (novos campos com valor desde a criação); uma substituição falha aninhou a verificação de versões FFmpeg/FFprobe apenas no ramo v3, detectado por inspeção antes de rodar os testes e corrigido. Ajustes de testes novos: `stdout` falso do nvidia-smi passou a `io.StringIO`, teste de transição isolado com `preflight_free_bytes`, leitura de `schema_version` pelo manifesto (o catálogo não o expõe), teste de falha transitória simplificado.
+- GREEN: **346 aprovados**. Com `-W error`, 15 de 15 rodadas falharam em um caso: a thread de monitor travada vazava o descritor do `resources.jsonl` (`ResourceWarning`). Corrigido: a thread abandonada fecha o arquivo ao terminar, coordenada por lock e marca de término.
+- REFACTOR: início parcial do monitor passou a fechar JSONL e nvidia-smi (com teste); mensagem de recuperação atualizada; versão 0.3.0. Sem linter disponível no ambiente; verificação de imports sem uso por AST.
+- Final: **347 aprovados, 0 reprovados, 0 ignorados, ~2,0 s**; suíte completa 5 vezes com `-W error` sem falhas; arquivos novos 10 + 15 vezes com `-W error` sem falhas.
+
+### Testes novos (88)
+
+`tests/test_resources.py` (47) e `tests/test_monitoring_lifecycle.py` (41). Cobrem: limiar de espaço no preflight; planejamento de campos do nvidia-smi e motivos de indisponibilidade; conversão de valores (`[N/A]`, `[Not Supported]`, MiB → bytes, inválidos); várias GPUs, campos não suportados, dados desatualizados e fonte encerrada; ciclo limitado do nvidia-smi (TERM, KILL, não confirmado); denominadores de CPU, processo novo (`warming_up`) e encerrado (`process_gone`); escrita JSONL sem sobrescrita, sem seguir link e com falha persistente; agendamento sem deriva, ticks perdidos e cobertura; falhas de coletor como `null`; thread travada (`incomplete`, sem resumo, sem vazamento); guarda (normal, reserva, transitória, persistente, sem medição desde o início, pedido recusado, exceção, thread sem resposta); gravação monitorada v3; parada por reserva e por guarda indisponível; orçamento excedido; falha da telemetria sem efeito na gravação; spawn falho; Ctrl+C e SIGKILL não confirmado em v3; validação v3 contra sucesso falso (12 variações); v2 rejeitando campos v3; catálogo v1/v2/v3 sem migração; transições/imutabilidade v3; pendências A e B em v2 e v3; pedido protetivo único; códigos 0/1/3/130 e avisos da CLI. Barreiras autouse dos novos arquivos bloqueiam psutil, `shutil.disk_usage`, MSS e consultas de PATH reais; subprocessos e rede continuam bloqueados pelo `conftest.py`.
+
+### Pendências A, B e C
+
+- **A — corrigida:** `SignalDeferral` adia SIGINT/SIGTERM da primeira tentativa de parada até a escrita final; sinal durante inspeção ou escrita final não aborta nem deixa `stopping`. A CLI informa sinal adiado; a mensagem do código 130 não alega mais interrupção da finalização.
+- **B — corrigida:** escritas de estado ocorrem com sinais adiados; sinal durante a escrita de `recording` vira parada `user`; `KeyboardInterrupt` fora da espera também é classificado como `user`.
+- **C — corrigida no v3:** `shutdown_seconds` mede do primeiro pedido de parada até a saída observada e é `null` quando o FFmpeg terminou sozinho (`stop_requested=false`). O v2 mantém a semântica anterior. A medição real do CA-07 continua pendência experimental.
+- **Recuperação explícita** de sessões presas (por exemplo SIGKILL do próprio NeuroPilot): não implementada; sub-incremento separado.
+
+### Verificações
+
+- SHA-256 inicial × final idêntico para `requirements.txt`, `.gitignore`, `pytest.ini`, `configs/i1.example.json`, `tests/output/test_nvenc.mp4`, os sete arquivos de teste anteriores (incluindo `tests/conftest.py` e `tests/test_recording.py`) e os dois relatórios de revisão.
+- `git diff --check` → saída 0; arquivos novos sem espaços finais.
+
+### Limitações e validação pendente
+
+Validação exclusivamente sintética. Não se sabe ainda quais campos o `nvidia-smi` deste driver oferece (`utilization.encoder` e estatísticas do encoder podem não existir), nem o overhead real do monitor, a cobertura real de amostragem ou o tempo real de parada. `disk_usage` bloqueante numa montagem travada deixaria a guarda sem resposta. Métricas globais incluem o simulador; RSS somado pode contar memória compartilhada mais de uma vez; memória de GPU por processo não é coletada. A observação LOW sobre a barreira global do MSS permanece futura (os novos arquivos de teste têm barreira própria). Próximos passos dependem de autorização: auditoria independente do I3; consulta única ao `nvidia-smi --help-query-gpu`; gravação curta real monitorada; recuperação explícita como sub-incremento. I4 não iniciado; nenhum commit.
+
 ## 2026-12-10 — Encerramento formal de I2 e I2.1
 
 ### Parecer e autorização (fornecidos pelo usuário)
