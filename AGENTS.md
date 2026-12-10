@@ -4,7 +4,7 @@
 
 O prompt de reconciliação do MVP fornecido pelo usuário em 2026-12-09 é a referência funcional vigente, consolidada em [requisitos](docs/REQUIREMENTS.md). A ausência do prompt inicial deixou de ser uma pendência. Não recuperar propostas antigas de controle ou aprendizado como escopo do MVP.
 
-A fase I0 foi aprovada e o usuário autorizou exclusivamente o incremento I1 descrito no [roadmap](ROADMAP.md): configuração, manifesto, armazenamento, catálogo, CLI e testes sintéticos. Não executar capturas, instalar dependências ou iniciar I2. Após concluir I1, aguardar revisão humana.
+A fase I0 foi aprovada e I1 recebeu revisão independente. A autorização atual cobre exclusivamente I1.1: correções M-01 a M-05 e LOW pertinentes do [relatório](docs/I1_REVIEW_FIXES.md), com testes de regressão e documentação. Não executar capturas, instalar dependências, acessar rede, criar commits ou iniciar I2. Após concluir I1.1, aguardar revisão humana.
 
 A autorização de um incremento permite seu código e seus testes no escopo aprovado, sem autorizar automaticamente incrementos seguintes, instalações, commits, publicação ou mudanças no sistema. Trabalhar no sandbox; nesta fase, não solicitar acesso fora dele.
 

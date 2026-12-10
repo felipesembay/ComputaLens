@@ -1,8 +1,8 @@
 """Version-one administrative manifests: created records only."""
 
+import platform
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
-import platform
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -68,7 +68,9 @@ def validate_manifest(value: Any) -> dict[str, Any]:
             or not Path(configuration["sessions_root"]).is_absolute()
             or "global_region" not in configuration):
         raise ValidationError("manifesto: configuração efetiva absoluta obrigatória.")
-    validate_config(configuration, base_dir=Path("/"))
+    effective = validate_config(configuration, base_dir=Path("/"))
+    if configuration["sessions_root"] != str(effective.sessions_root):
+        raise ValidationError("manifesto: sessions_root deve ser absoluto e normalizado lexicalmente.")
     if not isinstance(data["artifacts"], dict):
         raise ValidationError("artifacts: objeto obrigatório.")
     for key, reference in data["artifacts"].items():

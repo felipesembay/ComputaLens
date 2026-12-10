@@ -1,15 +1,14 @@
 """Configuration validation without hardware discovery or filesystem writes."""
 
+import math
 from copy import deepcopy
 from dataclasses import dataclass
-import math
-import os
 from pathlib import Path
 from typing import Any
 
 from .errors import ValidationError
 from .json_io import read_json
-from .paths import validate_root
+from .paths import normalize_root, path_argument
 
 
 def object_fields(value: Any, fields: set[str], label: str) -> dict[str, Any]:
@@ -61,10 +60,8 @@ def validate_config(value: Any, *, base_dir: Path) -> Configuration:
     if isinstance(value, dict) and "global_region" in value:
         fields.add("global_region")
     data = deepcopy(object_fields(value, fields, "configuração"))
-    root = Path(text(data["sessions_root"], "sessions_root"))
-    # abspath normalizes relative components without following symlinks.
-    data["sessions_root"] = os.path.abspath(base_dir / root)
-    validate_root(Path(data["sessions_root"]))
+    root = text(data["sessions_root"], "sessions_root")
+    data["sessions_root"] = str(normalize_root(root, base_dir=base_dir))
     text(data["display"], "display")
 
     monitor = object_fields(
@@ -121,5 +118,6 @@ def validate_config(value: Any, *, base_dir: Path) -> Configuration:
     return Configuration(data)
 
 
-def load_config(path: Path) -> Configuration:
+def load_config(path: str | Path) -> Configuration:
+    path = path_argument(path)
     return validate_config(read_json(path), base_dir=path.absolute().parent)

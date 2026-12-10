@@ -4,12 +4,15 @@
 
 Em 2026-12-09, o usuário aprovou I0 e autorizou exclusivamente I1. A fundação administrativa foi implementada e testada com dados sintéticos; está entregue para revisão humana. Nenhuma captura foi implementada ou executada.
 
+Na revisão seguinte, I1 recebeu parecer independente `APPROVED WITH MINOR CHANGES`, referência `74fed2f`. O usuário autorizou I1.1 exclusivamente para hardening e regressões do relatório. Correções implementadas; aguardando revisão humana. Nenhum avanço a I2 foi autorizado.
+
 A proibição temporária de implementar aplica-se à fase documental I0. Aprovação explícita de um incremento autoriza seu código e testes dentro do escopo descrito, sem autorizar instalações, commits ou incrementos seguintes. As exclusões permanentes do MVP continuam válidas.
 
 | Incremento | Entrega | Critérios de saída | Dependência/estado |
 | --- | --- | --- | --- |
 | I0 — Reconciliação | Seis documentos, requisitos RF/RNF/RES, evidências e metas CA | Referências e rastreabilidade verificadas; propostas e evidências diferenciadas | Aprovado pelo usuário |
 | I1 — Fundação local | Configuração, manifesto v1, Session Storage e catálogo mínimo pela CLI | Casos e limites detalhados abaixo verificados em testes sintéticos | Implementado; aguarda revisão humana |
+| I1.1 — Hardening | Criação/atualização separadas, raízes consistentes, Unicode, argumentos e regressões | 86 testes originais preservados; regressões M-01 a M-05 e LOW pertinentes aprovadas; documentação atualizada | Implementado; aguarda revisão humana |
 | I2 — Gravação mínima | Video Recorder/Session Manager, FFmpeg X11/NVENC, início e parada pela CLI, inspeção básica por FFprobe | Testes de falhas de subprocesso; captura autorizada de 30 s na região correta; decode sem erros; estado final correto; parada ≤ 10 s | Após I1 e aprovação de captura |
 | I3 — Recursos e resistência | Amostragem CPU/GPU/RAM/disco, reserva e parada por falta de espaço, recuperação explícita | Casos CA-05/06/07; métricas ou indisponibilidade claras; gravação curta acompanhada sem processos órfãos | Após I2 |
 | I4 — Qualidade e relatórios | Análise completa offline, hash, métricas temporais e relatório JSON | Vídeos sintéticos válidos/corrompidos diferenciados; CA-01/03/09; origem preservada | Após I2, integração de recursos após I3 |

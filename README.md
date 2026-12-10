@@ -53,7 +53,15 @@ PYTHONPATH=src neuropilot/bin/python -m neuropilot_local show --root data/sessio
 
 `list` retorna array JSON em ordem de identificador, com status `valid` ou `invalid` e diagnóstico por entrada. Raiz ausente equivale a catálogo vazio, sem criá-la. `show` retorna o manifesto validado. Nenhuma leitura repara ou migra arquivos. Códigos de saída: **0** para sucesso (incluindo catálogo com entradas inválidas), **1** para erro de operação/validação, **2** para erro de sintaxe da CLI; ajuda retorna **0**. Dados saem em stdout; erros de operação em stderr.
 
+Em I1.1, argumentos `--root` e `--config` vazios, somente com espaços ou contendo caractere nulo são rejeitados com código 1 antes da conversão para `Path`. `.` continua válido quando explícito. Espaços nas extremidades de caminhos não vazios são preservados literalmente; não há remoção silenciosa. Arquivos regulares soltos na raiz são intencionalmente ignorados pelo catálogo; diretórios e links simbólicos são inspecionados e sinalizados quando inválidos.
+
+CLI e manifestos usam escapes JSON ASCII (`ensure_ascii=True`). `json.loads` recupera o conteúdo Unicode original, incluindo os nomes representados por `surrogateescape` em sistemas POSIX. Assim, um diretório com nome não UTF-8 é diagnosticado sem impedir a listagem das sessões válidas e sem substituir bytes por caracteres de reposição.
+
 Raízes com links simbólicos ou componentes existentes que sejam arquivos são rejeitadas. Referências de artefatos devem ser relativas e internas à sessão; links simbólicos não são aceitos. A raiz absoluta é registrada no manifesto, portanto mover um catálogo exige estratégia explícita de relocação, ainda não implementada. Use armazenamento local sob controle do usuário, sem alterações concorrentes de caminhos por outros processos.
+
+A configuração e o armazenamento aplicam a mesma normalização lexical, após verificar componentes inseguros do caminho original. Essa normalização não é resolução de links simbólicos; no ambiente Ubuntu/Linux, a raiz normalizada usa uma única barra inicial. Manifestos devem conter exatamente essa forma absoluta, sem aliases com `.`, `..`, barras repetidas ou barra final não raiz; leitura e atualização rejeitam formas divergentes sem repará-las. Referências de artefatos podem apontar para arquivos ainda ausentes, mas seus ancestrais existentes devem ser diretórios.
+
+A API `write_manifest` substitui somente registro existente e válido. Sessões ausentes, órfãs, corrompidas, de versão desconhecida ou com raiz incompatível não são criadas/reparadas por atualização. Só `create` inicializa registros. Falha ao limpar um temporário mantém a exceção original e acrescenta diagnóstico via nota e logging; pode restar temporário para revisão manual.
 
 ## Testes e próximo passo
 
@@ -61,4 +69,4 @@ Raízes com links simbólicos ou componentes existentes que sejam arquivos são 
 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -p no:cacheprovider
 ```
 
-Os testes usam fixtures e diretórios temporários; bloqueiam lançamento de subprocessos e conexões de rede. I1 está entregue para revisão humana. I2 não foi iniciado. A meta posterior de 10 minutos em 1080p/60 FPS, a tecnologia do dashboard e os limiares experimentais continuam pendentes de validação/decisão. Nenhuma dependência foi instalada e nenhum commit foi criado.
+Os testes usam fixtures e diretórios temporários; bloqueiam lançamento de subprocessos e conexões de rede. I1.1 está entregue para revisão humana, com os 86 testes originais preservados e regressões adicionais. I2 não foi iniciado. A meta posterior de 10 minutos em 1080p/60 FPS, a tecnologia do dashboard e os limiares experimentais continuam pendentes de validação/decisão. Nenhuma dependência foi instalada e nenhum commit foi criado nesta correção.

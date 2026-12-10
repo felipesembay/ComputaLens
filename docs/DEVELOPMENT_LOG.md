@@ -1,6 +1,86 @@
 # Registro de desenvolvimento
 
-## 2026-12-09 — I1 Fundação Local (estado vigente)
+## 2026-12-09 — I1.1 R-01: validação após normalização (estado vigente)
+
+O usuário informou nova revisão independente do Antigravity com parecer `APPROVED WITH MINOR CHANGES`, reprodução dos 168 testes e resolução dos achados anteriores, restando R-01 em `paths.py:45–48`. Esses resultados são evidências fornecidas pelo usuário. A autorização atual cobre exclusivamente R-01, teste de regressão e registro; nenhum avanço para I2 ou commit está autorizado.
+
+Foi consultado integralmente o relatório local `docs/I1_REVIEW_FIXES.md`, que ainda contém a revisão anterior M-01 a M-05/LOW e não inclui R-01. Solicitada a localização do relatório da segunda revisão. Para esta correção pontual, a descrição e recomendação explícitas de R-01 fornecidas pelo usuário foram usadas como complemento, após reprodução independente; não se alega leitura de relatório novo indisponível.
+
+### Causa raiz e evidência RED
+
+`normalize_root` verificava apenas o caminho original antes de `os.path.abspath`. Em `<tmp>/missing/../blocked`, com `missing` ausente, consultas ao sistema de arquivos não alcançam `blocked`. A normalização lexical elimina `missing/..` e pode revelar arquivo regular ou link simbólico existente, sem nova verificação. O mesmo ocorre se o destino normalizado contiver esse componente como ancestral.
+
+Adicionado `tests/test_r01.py` com um teste parametrizado em seis casos: arquivo regular, link para diretório e link pendente, cada um como raiz final ou ancestral de `sessions`. Todos os dados ficam em `tmp_path`. Antes de alterar runtime, os seis casos falharam com `DID NOT RAISE ValidationError`: **0 aprovados, 6 reprovados, 0 ignorados, 0,05 s**.
+
+### Correção mínima e GREEN
+
+Em `paths.py`, atribuir a forma lexical normalizada a `result`, chamar `validate_root(result)` e retornar `result`. A verificação original permanece, preservando proteção contra componentes inseguros que a normalização apagaria. Sem refatoração, mudança de contrato ou alteração de validações de integração.
+
+Baseline imediatamente anterior: `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -p no:cacheprovider` → **168 aprovados, 0 reprovados, 0 ignorados, 0,34 s**. Execução dos seis casos RED: o mesmo comando com `tests/test_r01.py --tb=short`. Após a correção, suíte completa pelo comando original → **174 aprovados, 0 reprovados, 0 ignorados, 0,38 s**.
+
+Os arquivos que contêm os 168 casos anteriores foram preservados integralmente, com comparação SHA-256 ao início desta correção. Alterações desta etapa limitadas a `src/neuropilot_local/paths.py`, novo `tests/test_r01.py` e esta entrada. As alterações anteriores de I1.1 na árvore de trabalho foram preservadas. `git diff --check` terminou com saída 0 e sem apontamentos; o teste novo também foi conferido diretamente quanto a espaços finais, pois ainda é não rastreado.
+
+### Limites e revisão pendente
+
+A validação posterior fecha a lacuna reproduzida, mas não elimina TOCTOU, hard links ou as limitações de concorrência e durabilidade já registradas. Nenhuma instalação, acesso à rede/dispositivos/GPU, captura, alteração de sistema ou commit foi realizado. Aguardar aprovação humana para encerramento definitivo de I1.1; I2 não iniciado.
+
+## 2026-12-09 — I1.1 Hardening e regressões (histórico)
+
+### Referência, auditoria e autorização
+
+Commit de referência confirmado localmente: `74fed2f` (`74fed2f4e235038a9f38f891876d7bfce4a71758`). O usuário informou revisão independente pelo Antigravity com parecer `APPROVED WITH MINOR CHANGES`, 86 testes aprovados, zero CRITICAL/HIGH, cinco MEDIUM e três grupos LOW. Esses números e o parecer são evidências fornecidas pelo usuário; não são uma auditoria independente realizada pelo agente.
+
+Consultados os seis documentos de referência, o estado Git, os módulos e linhas citados. Inicialmente faltava o relatório completo; foram executadas apenas reproduções temporárias e a suíte original, sem alterar código. Após o usuário indicar `docs/I1_REVIEW_FIXES.md`, o relatório foi lido integralmente antes de adicionar regressões e corrigir runtime. O relatório chegou como arquivo não rastreado do usuário e foi preservado.
+
+Autorização exclusiva de I1.1: correções de persistência, caminhos, Unicode, argumentos, casos de borda e LOW pertinentes, com testes sintéticos e documentação. Sem rede, capturas, GPU, sensores, dispositivos de entrada, dependências novas, sudo, Conda, alterações de sistema, acesso externo ao sandbox ou commits. I2 não iniciado.
+
+### Achados reproduzidos e correções
+
+| ID | Evidência antes da correção | Correção e regressão | Resultado |
+| --- | --- | --- | --- |
+| M-01 | Atualização criava manifesto em órfão; sessão inexistente expunha FileNotFoundError do temporário | Criação inicial usa `_persist_manifest`; atualização exige diretório e leitura válida anterior, sem reparar ausência/corrupção/versão desconhecida/raiz divergente | Corrigido; testes de atualização e preservação |
+| M-02 | Validação aceitava aliases de raiz; `Path` igualava `/.`, barras repetidas/finais; `..` passava na validação isolada | Normalização lexical compartilhada; igualdade exata da raiz no manifesto e armazenamento; componentes originais verificados antes de eliminar `..` | Corrigido; testes de validate/read/update, aliases, link/arquivo seguido de `..` |
+| M-03 | Diretório com byte 0xff causava UnicodeEncodeError ao imprimir catálogo junto de sessão válida | `ensure_ascii=True` em stdout e manifesto, sem substituir caracteres; roundtrip preserva Unicode/surrogates/bytes POSIX | Corrigido; testes com saída UTF-8 estrita, nome e raiz não UTF-8 |
+| M-04 | `list --root ""` varria CWD; espaços ou NUL podiam produzir catálogo vazio com sucesso | Validar strings antes de Path; rejeitar vazio/brancos/NUL na CLI, storage e verificações de caminho | Corrigido; testes dos quatro comandos e APIs |
+| M-05 | Ausência de testes para exemplo, CLI relativa e casos de borda enumerados | Copiar exemplo sanitizado para diretório temporário e validar; testar caminhos relativos, limites CQ/preset/altura/duração, global_region, UUID, versões e referências | Atendido; regressões adicionais aprovadas |
+| L-01 | Erro de unlink mascarava erro primário de replace; sucesso fazia unlink redundante | Limpeza somente após falha; preservar exceção primária com nota e warning; falha do logger também não mascara o erro | Corrigido; testes de falha dupla/tripla e sucesso sem unlink |
+| L-02 | Referência com ancestral arquivo regular era aceita | Exigir ancestrais existentes como diretórios; preservar espaços literais de caminhos não vazios, rejeitando somente brancos/NUL | Corrigido; testes de read/update e caminho com espaços |
+| L-03 | `__init__` sem retorno anotado, import Sequence antigo, ajuda identificava __main__.py e validações repetidas | `-> None`, imports padronizados, prog explícito, validação de schema separada da localização; arquivos regulares soltos na raiz documentados como ignorados | Atendido no escopo I1.1; integração permanece em I2 |
+
+### Avaliação crítica das recomendações
+
+Nenhum achado MEDIUM foi integralmente refutado. O comportamento já correto não foi alterado para produzir correções artificiais: `positive_number(10**400)` já capturava OverflowError e gerava ValidationError, e `1e400` no JSON já era rejeitado como não finito. Foram adicionados testes explícitos para esses casos e para os demais limites solicitados, sem novos limites arbitrários de integração.
+
+No M-02, `Path` não elimina `..`: leitura/atualização já rejeitavam o caso `/unused/..` por diferença de raiz, embora `validate_manifest` o aceitasse. Aliases com `/.`, barra final e barras repetidas realmente eram aceitos. A correção uniformiza a rejeição no contrato de manifesto, sem normalizar silenciosamente um documento persistido.
+
+Divergências deliberadas: M-03 usa escapes JSON, em vez de substituir bytes inválidos por caracteres de reposição no catálogo; testes confirmam recuperação exata via json.loads/os.fsencode. L-01 não usa `except OSError: pass`: registra warning e nota na exceção original. A estrutura `except` evita limpeza redundante no sucesso, sem precisar de sentinela após replace. L-02 preserva espaços literais, opção documentada e compatível com nomes válidos, sem strip silencioso. A sugestão preventiva de restringir display/coordenadas para FFmpeg não foi aplicada: falta a validação de integração correspondente e o escopo atual a exclui.
+
+Normalização lexical não equivale a `resolve`: configuração e SessionStorage validam componentes antes de `abspath`, evitando apagar um link/arquivo seguido de `..`. A representação de raiz usa uma barra inicial no ambiente Linux alvo. Resolução de artefatos permanece uma verificação posterior de confinamento, após validar sintaxe e links.
+
+### Testes, comandos e resultados observados
+
+Comando da suíte: `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -p no:cacheprovider`.
+
+- Baseline antes de alterações: **86 aprovados, 0 reprovados, 0 ignorados, 0,20 s**.
+- RED, após adicionar os primeiros casos sem alterar runtime: **133 aprovados, 27 reprovados, 0 ignorados, 0,53 s** (160 casos). As falhas ficaram nos casos novos, demonstrando os defeitos e a higiene pendente.
+- GREEN inicial: **160 aprovados, 0 reprovados, 0 ignorados, 0,31 s**.
+- Refinamento de regressões: aliases adicionais e Unicode em raiz/metadata: **167 aprovados, 0 reprovados, 0 ignorados, 0,35 s**.
+- Suíte final, incluindo preservação da exceção quando o logger também falha: **168 aprovados, 0 reprovados, 0 ignorados, 0,36 s**. São os 86 originais intactos mais 82 casos novos em `tests/test_hardening.py`.
+- `PYTHONPATH=src neuropilot/bin/python -m neuropilot_local --help`: saída 0, programa identificado como `python -m neuropilot_local`.
+- `PYTHONPATH=src neuropilot/bin/python -m neuropilot_local validate-config --config configs/i1.example.json`: saída 0, região global (1920,0,1920,1080), orçamento de 13 GiB, sem sessão criada.
+- `git diff --exit-code HEAD -- requirements.txt .gitignore configs/i1.example.json tests/conftest.py tests/test_config.py tests/test_storage.py tests/test_cli.py`: saída 0, comprovando preservação dos arquivos protegidos e de todos os testes anteriores.
+
+Os novos testes usam dados sintéticos e diretórios temporários. O exemplo versionado é lido sem alterações e copiado para a área temporária antes de criar registros. Nomes de arquivo em bytes usam somente o sistema de arquivos temporário POSIX; os testes seriam ignorados em sistemas sem suporte POSIX, mas ambos rodaram no ambiente atual. Nenhum dispositivo ou FFmpeg foi usado.
+
+### Limitações e estado de entrega
+
+Permanecem as limitações já documentadas de TOCTOU, hard links, ausência de bloqueio entre escritores e de fsync do diretório/durabilidade contra perda de energia. Falha de limpeza pode deixar temporário, agora com diagnóstico; uma criação inicial interrompida pode deixar órfão, que atualização recusa reparar. Não há migração de esquemas ou relocação de catálogos.
+
+Uma `Path("")` construída pelo chamador já equivale a `Path(".")` e perdeu a string original; não é possível inferir retrospectivamente intenção vazia. Por isso a CLI preserva strings até validá-las e a API também rejeita strings vazias; `.` explícito permanece válido. A saída JSON ASCII contém escapes recuperáveis; consumidores que exigem exclusivamente valores Unicode escalares precisam tratar entradas POSIX inválidas diagnosticadas, não substituí-las silenciosamente.
+
+Alterações limitadas a cinco módulos runtime, cinco documentos e novo arquivo de regressões. `docs/I1_REVIEW_FIXES.md` permanece não rastreado e intacto como evidência fornecida. Nenhuma alteração de requirements, ignore, exemplo, testes anteriores ou artefatos de vídeo. Sem alterações no índice ou commits. I1.1 entregue para revisão humana; aguardar aprovação e não iniciar I2.
+
+## 2026-12-09 — I1 Fundação Local (histórico)
 
 ### Autorização e entregas
 
