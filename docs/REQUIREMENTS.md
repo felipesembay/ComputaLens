@@ -4,7 +4,7 @@
 
 O prompt de reconciliação de 2026-12-09 substitui a pendência de contexto inicial. **Observado pelo agente** descreve inspeção ou comando realmente executado; **evidência do usuário** descreve resultados relatados; **aprovado** descreve escopo e restrições definidos pelo usuário; **proposto** descreve desenho ou limiar ainda em revisão; **validação pendente** indica resultado ainda não medido.
 
-Os requisitos RF, RNF e RES abaixo derivam do escopo aprovado. I0 foi aprovado e I1 foi explicitamente autorizado. As verificações sintéticas de I1 estão registradas no [registro](DEVELOPMENT_LOG.md); os limiares experimentais CA continuam sem medição de gravação.
+Os requisitos RF, RNF e RES abaixo derivam do escopo aprovado. I0, I1/I1.1 e avanço a I2 foram autorizados. As verificações estão registradas no [registro](DEVELOPMENT_LOG.md); os limiares experimentais CA continuam sem medição de captura real pelo agente.
 
 ## Requisitos funcionais aprovados
 
@@ -51,13 +51,17 @@ Os requisitos RF, RNF e RES abaixo derivam do escopo aprovado. I0 foi aprovado e
 | RES-07 | Sem transmissão de gravações para serviços externos |
 | RES-08 | Sem versionamento de dados privados, vídeos, credenciais e ambientes virtuais |
 | RES-09 | Sem resultados experimentais inventados ou atribuição ao agente de testes do usuário |
-| RES-10 | Implementar apenas o incremento explicitamente autorizado; I1 autorizado, I2 e seguintes aguardam revisão e aprovação |
+| RES-10 | Implementar apenas o incremento explicitamente autorizado; I2 e as correções I2.1 da auditoria autorizados, captura real depende de confirmação da região/sessão; I3 e seguintes não autorizados |
 
 ## Evidências disponíveis
 
 **Observado pelo agente:** Git e comandos de leitura funcionaram; Python do ambiente virtual informou 3.12.3 e pytest 9.2.0. Ambiente virtual e lista de dependências existem; na inspeção anterior `src/` estava vazio, e agora contém a fundação I1. Vídeo local tem 25.328.802 bytes e foi preservado. Isso não comprova captura real ou desempenho do sistema.
 
 **Estado de I1:** configuração geométrica de RF-02, catálogo administrativo de RF-04 e manifesto `created` de RF-05 implementados e testados no escopo de I1; CLI administrativa de RF-10 implementada. RF-02 ainda requer verificação visual futura, RF-05 precisará dos campos e estados de gravação e RF-10 ainda não contempla captura/análise. RNF-02/04/06/08/09 têm base implementada, sem conclusão integral dos critérios de vídeo CA-01 a CA-09.
+
+**Estado de I2:** código e testes sintéticos de RF-01/02/03/05/10 implementados no recorte de gravação em primeiro plano, com manifesto v2, estados, parada e inspeção básica. V1 continua compatível e sem migração automática. FFmpeg/FFprobe reais foram usados pelo agente apenas com vídeo sintético em CPU para verificar inspeção, decode e encerramento. A captura real de 30 s descrita abaixo sustenta RF-01/02 no recorte curto, como evidência do usuário; o tempo isolado de parada em captura real não foi medido. As correções I2.1 da auditoria foram aplicadas com regressões sintéticas; I2/I2.1 receberam parecer independente `APPROVED` e foram encerrados formalmente. A captura de 30 s antecede o I2.1 e não revalida as alterações posteriores. RF-07 permanece parcial (somente inspeção básica, sem Quality Analyzer). RF-08/09/11 e recuperação de I3 não implementados. Nenhum critério CA completo foi declarado atendido apenas por simulação.
+
+**Evidência fornecida pelo usuário, não reproduzida pelo agente — captura real de 30 s em 10/12/2026:** sessão `049240bd-42d3-4ec2-8378-1224f3e2d6b1`, display `:1`, DP-2, 1920 × 1080, encoder configurado H.264 NVENC (p4/CQ 23, 60 FPS nominais); 1.785 frames contabilizados, taxa média estimada pela contagem de 59,50 FPS e desvio de 0,83% frente aos 1.800 nominais; arquivo de 74.586.272 bytes; decodificação integral externa por CPU com retorno 0; encerramento automático por duração (`completed`, rc 0, `forced=false`); reprodução visual satisfatória e nenhuma perda de desempenho percebida pelo operador. Não é captura do agente, não mede recursos, timestamps ou duplicações e não valida a meta de 600 s com simulador; CA-04, CA-05 dinâmico, Quality Analyzer e dashboard (I3–I6) seguem pendentes.
 
 **Fornecido pelo usuário:** Ubuntu 24.04/X11, Python 3.12.3 nativo, ativação `neuropilot/bin/activate`, RTX 4060/8188 MiB VRAM, driver 580.196.07 com compatibilidade CUDA indicada 13.0, aproximadamente 32 GB RAM, 152 GiB livres no NVMe no diagnóstico inicial, FFmpeg 6.1.1, Codex CLI 0.175.0, Bubblewrap 0.9.0, sandbox operacional para leitura e Git inicializado. `pip check` sem conflitos e importações OpenCV/MSS/Pygame/evdev/NumPy/Pandas/PyArrow validadas pelo usuário. Espaço livre é uma fotografia histórica; compatibilidade CUDA indicada não prova toolkit instalado.
 

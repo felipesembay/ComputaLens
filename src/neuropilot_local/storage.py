@@ -74,10 +74,10 @@ class SessionStorage:
         reject_symlinks(target)
         atomic_write_json(target, data)
 
-    def create(self, config: Configuration) -> dict[str, Any]:
+    def create(self, config: Configuration, *, recording: bool = False) -> dict[str, Any]:
         if config.sessions_root != self.root:
             raise ValidationError("configuração: raiz difere do diretório autorizado.")
-        data = validate_manifest(new_manifest(config))
+        data = validate_manifest(new_manifest(config, recording=recording))
         session_dir = self._session_dir(data["session_id"])
         self._check_location(data, session_dir)
         reject_symlinks(self.root)
@@ -94,7 +94,26 @@ class SessionStorage:
         self._check_location(data, session_dir)
         if not session_dir.is_dir():
             raise ValidationError("sessão: atualização exige diretório existente e registro válido.")
-        self.read(data["session_id"])  # No implicit creation, repair or migration.
+        previous = self.read(data["session_id"])  # No implicit creation, repair or migration.
+        if data["schema_version"] != previous["schema_version"]:
+            raise ValidationError("manifesto: migração implícita de esquema não é permitida.")
+        if data["schema_version"] == 2:
+            transitions = {
+                "created": {"created", "recording", "failed", "interrupted"},
+                "recording": {"recording", "stopping", "failed", "interrupted"},
+                "stopping": {"stopping", "completed", "failed", "interrupted"},
+                "completed": {"completed"}, "failed": {"failed"}, "interrupted": {"interrupted"},
+            }
+            if data["state"] not in transitions[previous["state"]]:
+                raise ValidationError("manifesto: transição de estado inválida.")
+            if previous["state"] in ("completed", "failed", "interrupted") and data != previous:
+                raise ValidationError("manifesto: registro final de gravação é imutável.")
+            if (previous["recording"]["started_at"] is not None
+                    and data["recording"]["started_at"] != previous["recording"]["started_at"]):
+                raise ValidationError("manifesto: início da gravação é imutável.")
+            for key in ("created_at", "configuration"):
+                if data[key] != previous[key]:
+                    raise ValidationError("manifesto: configuração e criação são imutáveis na gravação.")
         self._persist_manifest(session_dir, data)
 
     def read(self, session_id: str) -> dict[str, Any]:

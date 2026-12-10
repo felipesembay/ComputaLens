@@ -10,11 +10,13 @@ O MVP exclui coleta de eventos de controle, emissão ou injeção de comandos, c
 
 ## Estado e proveniência
 
-**Observado pelo agente:** repositório Git acessível, sem commits na inspeção inicial; ambiente virtual em `neuropilot/` com Python 3.12.3 e pytest 9.2.0; `requirements.txt` com versões fixadas; vídeo `tests/output/test_nvenc.mp4` com 25.328.802 bytes preservado. A fundação administrativa I1 está implementada em `src/neuropilot_local/`, com testes sintéticos; não existe gravador implementado.
+**Observado pelo agente:** ambiente virtual em `neuropilot/` com Python 3.12.3 e pytest 9.2.0; `requirements.txt` com versões fixadas; vídeo `tests/output/test_nvenc.mp4` preservado. I1.1/R-01 está no commit `dcb6795`. A implementação I2 adiciona gravador e ciclo de vida com testes sintéticos. FFmpeg/FFprobe 6.1.1-3ubuntu5 foram consultados; a inspeção e o encerramento foram exercitados com vídeo sintético em CPU. A captura real X11/NVENC ainda não foi executada pelo agente.
 
 **Fornecido pelo usuário, não reproduzido pelo agente:** Ubuntu 24.04/X11, Python nativo 3.12.3, RTX 4060 com 8188 MiB de VRAM, driver 580.196.07 indicando compatibilidade CUDA 13.0, aproximadamente 32 GB de RAM, 152 GiB livres no SSD NVMe no diagnóstico inicial, FFmpeg 6.1.1, Codex CLI 0.175.0 e Bubblewrap 0.9.0. O usuário validou `pip check` e importações de OpenCV, MSS, Pygame, evdev, NumPy, Pandas e PyArrow. O agente observou Python 3.12.3 e comandos de leitura/Git funcionando em verificações anteriores; isso não valida captura no sandbox.
 
 **Benchmark fornecido pelo usuário:** FFmpeg/H.264 NVENC, 1920 × 1080, 60 FPS, 10 s, 600 frames, 425 FPS de processamento, speed 7.04x, preset p4, CQ 23, 25.328.802 bytes; FFprobe confirmou H.264. É um benchmark sintético e não comprova desempenho com o simulador em execução. Os 425 FPS não são a taxa de quadros do vídeo.
+
+**Evidência fornecida pelo usuário, não reproduzida pelo agente — captura real de 10/12/2026:** sessão `049240bd-42d3-4ec2-8378-1224f3e2d6b1`, display `:1`, DP-2, região (1920,0,1920,1080), vídeo H.264 de 30 s, 1785 frames e 74.586.272 bytes. Estado `completed`, motivo `duration`, returncode 0, sem encerramento forçado; diagnóstico vazio e decode integral externo por CPU com retorno 0, sem erros reportados. Não foi uma captura realizada ou reinspecionada pelo agente. O manifesto original mantém `decode_checked=false`, referente à inspeção básica interna; a evidência de decode externo é registrada separadamente, sem alterar o experimento.
 
 ## Configuração de monitores fornecida
 
@@ -28,6 +30,8 @@ A seleção deve ser configurável. Índices MSS são referências de diagnósti
 ## Estrutura e documentação
 
 O pacote `src/neuropilot_local/` contém configuração, manifesto, armazenamento e CLI. `configs/i1.example.json` é um exemplo sanitizado; `tests/` contém testes sintéticos. Os diretórios existentes `src/capture/` e `src/utils/` podem apoiar implementação futura. `src/controller/` e `src/dataset/` são reservas históricas sem função no MVP. `data/`, `logs/`, `models/`, `checkpoints/`, saídas de testes e `neuropilot/` ficam fora do Git; pastas de modelos não autorizam treinamento. O Git não preserva diretórios vazios.
+
+`recorder.py` encapsula FFmpeg/FFprobe e `session.py` coordena a gravação em primeiro plano. A aplicação usa biblioteca padrão e a instalação MSS já existente para consultar geometria de monitores; não passa frames por Python. Versão local da aplicação: 0.2.0. Nenhuma dependência foi instalada.
 
 - [Orientações para agentes](AGENTS.md)
 - [Roadmap e primeiro incremento](ROADMAP.md)
@@ -63,10 +67,52 @@ A configuração e o armazenamento aplicam a mesma normalização lexical, após
 
 A API `write_manifest` substitui somente registro existente e válido. Sessões ausentes, órfãs, corrompidas, de versão desconhecida ou com raiz incompatível não são criadas/reparadas por atualização. Só `create` inicializa registros. Falha ao limpar um temporário mantém a exceção original e acrescenta diagnóstico via nota e logging; pode restar temporário para revisão manual.
 
+## Gravação mínima I2
+
+Confirme a região e o display no JSON antes de iniciar. Não presuma `:0`: confira o display da sessão gráfica ativa com `echo $DISPLAY` (no Ubuntu 24.04/GDM ele pode ser `:1`) e ajuste explicitamente a configuração local. O exemplo histórico seleciona DP-2/MSS 1, origem global (1920,0), 1920 × 1080 e display `:0`. A geometria atual consultada com MSS deve coincidir; divergência é recusada, sem seleção silenciosa de outro monitor. Display exige formato local `:N` ou `:N.S`. Só a operação `record` aplica limites de integração: origem não negativa em int32, dimensões até 16384, FPS de 1 a 240 e duração de até 86400 s. Os limites não garantem capacidade do encoder ou desempenho.
+
+```bash
+PYTHONPATH=src neuropilot/bin/python -m neuropilot_local record --help
+PYTHONPATH=src neuropilot/bin/python -m neuropilot_local record --config configs/local/record.json --duration 30 --confirm-capture
+```
+
+O segundo comando captura a tela de verdade e deve ser usado somente quando a região puder ser gravada. `--confirm-capture` é obrigatório. `--duration` substitui a duração apenas na sessão; não altera o JSON. O comando permanece em primeiro plano, encerra pela duração do vídeo ou por Ctrl+C/SIGTERM e cria nova sessão v2. `create` continua gerando apenas registro administrativo v1; não existe migração nem gravação em registro v1 preexistente.
+
+### Configuração local usada na validação de 10/12/2026
+
+O operador confirmou falha de conexão MSS em `:0` e sucesso em `:1`. A captura funcionou após criar `configs/local/record.json`, mantendo o código-fonte inalterado. Esse arquivo contém uma configuração completa com os demais campos do exemplo; os dois ajustes relatados foram:
+
+```json
+{
+  "display": ":1",
+  "sessions_root": "../../data/sessions"
+}
+```
+
+O trecho acima mostra apenas os campos ajustados e não substitui a configuração completa. `sessions_root` relativo é ancorado no diretório do arquivo JSON: de `configs/local/`, `../../data/sessions` aponta para `data/sessions/` na raiz do projeto. Já o exemplo em `configs/` usa `../data/sessions`. Copiar o mesmo texto relativo para um nível diferente muda o destino; `--root` da CLI, por sua vez, é relativo ao diretório de execução. O exemplo versionado permanece em `:0`, como referência histórica, e não foi alterado nesta consolidação.
+
+O display é local à sessão X11 e deve ser confirmado antes de reutilizar a configuração; `:1` é o valor validado nesse experimento, não um padrão universal. `git check-ignore -v configs/local/record.json` confirmou a regra `.gitignore:66:/configs/local/`. A configuração local permanece privada e não deve ser adicionada à força ao Git. O agente não leu nem alterou seu conteúdo nesta consolidação.
+
+Desde I2.1, `record` compara o display configurado com `$DISPLAY`, tratando `:N` e `:N.0` como equivalentes. Havendo divergência, emite aviso em stderr antes da mensagem de autorização; se a consulta MSS falhar, o erro informa o display configurado consultado e, quando houver, a divergência com `$DISPLAY`. O display configurado continua sendo o único usado: não há fallback nem troca automática. Resolução dinâmica do display permanece não implementada; qualquer evolução deve preservar a região autorizada e evitar troca silenciosa de display/monitor.
+
+Artefatos privados em `data/sessions/<UUID>/`: `manifest.json`, `recording.mkv` (H.264 NVENC, sem áudio, cursor X11 desativado por `-draw_mouse 0`) e `ffmpeg.log` com os últimos 64 KiB de diagnóstico. O arquivo MKV é mantido como saída desta fase; não há remux ou exclusão automática. FFmpeg recebe argumentos separados, sem shell, `-n` para evitar sobrescrita e sem fallback silencioso para CPU. A presença de `h264_nvenc` na lista de encoders não comprova disponibilidade real da GPU; falha de inicialização gera sessão `failed` e diagnóstico. A referência `video` só entra no manifesto depois que o processo FFmpeg foi criado; falha de spawn registra apenas `ffmpeg.log`.
+
+Estados v2: `created → recording → stopping → completed`, ou `failed`/`interrupted` conforme a falha. `completed` exige encerramento normal e FFprobe confirmando um stream H.264, dimensões e duração positiva. A inspeção registra `decode_checked=false`; não equivale a decodificação completa, medição da taxa efetiva ou aprovação dos critérios experimentais. Parada manual limpa pode resultar em `completed` com duração curta e motivo `user`. Código 255 só é aceito nessa parada explícita, após inspeção válida. Falha entre o spawn e a persistência de `recording` (escrita do manifesto ou thread de diagnóstico) com parada escalonada ou não confirmada gera `created → interrupted`, que bloqueia nova gravação quando o SIGKILL não foi confirmado.
+
+Ctrl+C/SIGTERM solicita SIGINT ao FFmpeg; se necessário, escalona para SIGTERM e SIGKILL. Esperas limitadas a 5 + 3 + 1,5 s; sinais repetidos são ignorados durante esse encerramento limitado no processo principal. SIGKILL não confirmado é memorizado: nova chamada de parada relança o mesmo erro, sem outro ciclo de 9,5 s. Estado forçado ou watchdog não é anunciado como sucesso. `shutdown_seconds` mede o encerramento confirmado; `elapsed_seconds` mede o intervalo observado desde a tentativa de início até o fim da tentativa de encerramento, incluindo inicialização, e não substitui a duração do vídeo. Se não houver confirmação de término, `returncode`/`shutdown_seconds` ficam nulos e não se presume que o processo tenha terminado. A inspeção posterior tem timeout separado de 10 s. Não há comando de parada por PID, daemon ou serviço HTTP.
+
+Um lock de kernel permite apenas um gravador por raiz de sessões, incluindo processos distintos. Raízes diferentes não compartilham esse lock. Sessão ativa/incompleta ou encerramento não confirmado bloqueia outra gravação naquela raiz até revisão explícita; não há recuperação automática em I2. Arquivos parciais são preservados. Se a escrita final falhar, o vídeo pode estar finalizado, mas o catálogo conserva o último estado persistido e o comando falha. Nunca considerar esse estado como sucesso confirmado.
+
+`record` retorna 0 em `completed`, 1 em falha (incluindo `interrupted`) e 130 se cancelado fora do ciclo de captura; sintaxe inválida retorna 2. Limites de captura, como `--duration` acima de 86400 s, são rejeitados antes da mensagem de autorização. Quando existe resultado final, o manifesto sai em stdout, inclusive em falha; mensagens de operação vão a stderr. Os comandos administrativos mantêm seu comportamento anterior.
+
 ## Testes e próximo passo
 
 ```bash
 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -p no:cacheprovider
 ```
 
-Os testes usam fixtures e diretórios temporários; bloqueiam lançamento de subprocessos e conexões de rede. I1.1 está entregue para revisão humana, com os 86 testes originais preservados e regressões adicionais. I2 não foi iniciado. A meta posterior de 10 minutos em 1080p/60 FPS, a tecnologia do dashboard e os limiares experimentais continuam pendentes de validação/decisão. Nenhuma dependência foi instalada e nenhum commit foi criado nesta correção.
+Os testes automatizados usam fixtures, diretórios temporários e processos simulados; bloqueiam subprocessos reais e conexões de rede; os testes de gravação também substituem o módulo MSS real. Os 174 casos de I1/I1.1/R-01 foram preservados; I2 acrescentou 54 casos e I2.1, 31 regressões da auditoria (259 no total). Integrações manuais com FFmpeg/FFprobe reais usaram somente vídeo gerado por CPU, sem tela/GPU/dados privados; evidências no registro de desenvolvimento.
+
+A captura real de 30 s foi realizada e validada pelo operador, que confirmou o monitor correto e qualidade visual satisfatória, incluindo 5 a 10 s iniciais de tela de entrada do jogo. A impressão de reprodução equivalente e de ausência de queda perceptível de qualidade é qualitativa; não comprova ausência de impacto computacional.
+
+A partir dos valores fornecidos, 1785/30 = 59,50 FPS estimados; a diferença de 15 frames frente aos 1800 nominais é 0,8333%, sem comprovar perda ou ausência de duplicação. O tamanho/duração corresponde a aproximadamente 19,89 Mbps médios do arquivo, incluindo contêiner. Os 30,382924 s são tempo total da operação, não tempo isolado de parada. Timestamps, duplicações e consumo de recursos não foram caracterizados nessa evidência. A meta de 600 s e os critérios completos do MVP continuam pendentes. As correções I2.1 dos achados I2-01 a I2-06 da [auditoria](docs/I2_REVIEW_FIXES.md) foram aplicadas e testadas sinteticamente. **I2 e I2.1 estão concluídos**: a auditoria independente emitiu parecer `APPROVED`, sem pendências bloqueadoras, e o usuário autorizou o encerramento formal. Como as correções I2.1 alteraram o ciclo de gravação após a captura de 30 s, uma nova captura curta autorizada é recomendada antes de experimentos longos. Pendências A, B e C e a melhoria futura da barreira sintética do MSS estão no [registro](docs/DEVELOPMENT_LOG.md). O próximo incremento previsto é I3, ainda não autorizado.

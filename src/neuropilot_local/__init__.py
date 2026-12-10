@@ -1,3 +1,3 @@
-"""Local administrative session records; no recording or device access."""
+"""Local session records and explicit foreground video recording."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

@@ -1,6 +1,186 @@
 # Registro de desenvolvimento
 
-## 2026-12-09 — I1.1 R-01: validação após normalização (estado vigente)
+## 2026-12-10 — Encerramento formal de I2 e I2.1
+
+### Parecer e autorização (fornecidos pelo usuário)
+
+O usuário informou que a auditoria independente do Antigravity sobre o I2.1 emitiu parecer **`APPROVED`**, sem pendências bloqueadoras, e autorizou o encerramento formal de I2 e I2.1. Evidências relatadas da auditoria: 259 testes aprovados, zero falhas, zero ignorados, zero avisos de depreciação; seis achados originais (I2-01 a I2-06) resolvidos; 228 testes anteriores preservados; nenhuma dependência adicional; restrições permanentes preservadas. O texto integral do parecer não foi adicionado ao repositório; esses dados são evidência do usuário, distinta das verificações do agente abaixo.
+
+Autorização desta etapa: somente documentação (AGENTS, README, ROADMAP, este registro e REQUIREMENTS para consistência), suíte completa e `git diff --check`. Código-fonte, testes, manifestos experimentais, vídeos e `docs/ARCHITECTURE.md` não foram alterados. O commit fica a cargo do operador humano.
+
+### Estado após o encerramento
+
+- **I2 e I2.1: concluídos.** O README, o ROADMAP, o AGENTS e o REQUIREMENTS refletem o parecer `APPROVED`.
+- **Próximo incremento previsto: I3** (recursos e resistência). **Implementação não autorizada**; exige autorização específica.
+- Restrições permanentes do MVP inalteradas.
+
+### Pendências não bloqueadoras preservadas
+
+- **A, B e C** do I2.1, descritas na entrada seguinte, continuam sem implementação: sinal repetido após `stop()` podendo deixar `stopping`; Ctrl+C na escrita do manifesto classificado como `error`; `shutdown_seconds` ≈ 0 no término por duração.
+- **Observação LOW da auditoria — barreira sintética do MSS (melhoria futura, não implementada):** a substituição do módulo `mss` real é uma fixture autouse restrita a `tests/test_recording.py`; a barreira global de `tests/conftest.py` cobre subprocessos e sockets, mas não chamadas Xlib via ctypes. Uma consolidação futura dessa barreira exige autorização própria. O detalhamento textual da observação não foi fornecido ao agente; o registro se limita a esse contexto conhecido.
+- **Revalidação experimental após I2.1:** a captura real de 30 s (evidência fornecida pelo usuário, não reproduzida pelo agente) antecede as correções I2.1, que alteraram o ciclo de gravação (transições, diagnóstico, parada e CLI). Recomenda-se nova captura curta autorizada antes de experimentos longos. A meta de 600 s, CA-01 a CA-09 e o tempo isolado de parada continuam não validados.
+
+### Verificações do agente
+
+- `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -p no:cacheprovider -W error::DeprecationWarning` → **259 aprovados, 0 reprovados, 0 ignorados, 1,24 s**.
+- `git diff --check` → saída 0.
+- SHA-256 antes/depois idêntico para `src/neuropilot_local/*.py`, `tests/*.py`, `docs/I1_REVIEW_FIXES.md`, `docs/I2_REVIEW_FIXES.md`, `configs/i1.example.json`, `requirements.txt`, `.gitignore`, `pytest.ini` e `tests/output/test_nvenc.mp4`.
+- Nenhuma captura, instalação, adição ao índice ou commit.
+
+## 2026-12-10 — I2.1: correções da auditoria independente do I2 (histórico)
+
+### Autorização, responsável e base
+
+A implementação passou temporariamente do Codex ao Claude Code; a auditoria independente continua com o Antigravity. O usuário aprovou o plano e autorizou exclusivamente o I2.1: achados I2-01 a I2-06 de `docs/I2_REVIEW_FIXES.md` (parecer `CHANGES REQUIRED`, 1 HIGH, 3 MEDIUM, 2 LOW), com RED → GREEN → REFACTOR, preservação dos 228 testes, registro das pendências A, B e C sem implementá-las e preservação do relatório. Não autorizados: capturas, acesso a vídeos privados/dispositivos, instalação, commits, I3.
+
+Base: HEAD `dcb6795` com as alterações I2 do Codex não commitadas, preservadas. O relatório foi lido integralmente e permanece intacto e não rastreado. As linhas citadas para `session.py`/`recorder.py` coincidiam com o código; as de README/ROADMAP/LOG eram anteriores à consolidação da captura real, que já havia registrado parte do I2-04.
+
+### Reprodução e etapas observadas pelo agente
+
+Comando da suíte: `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -p no:cacheprovider`.
+
+- I2-01 reproduzido antes das alterações por script sintético fora do repositório (processo simulado, diretório temporário): falha ao persistir `recording` + SIGKILL não confirmado → `ValidationError: manifesto: transição de estado inválida`, manifesto em disco `created` e segunda gravação **não bloqueada**.
+- Baseline: **228 aprovados, 0 reprovados, 0 ignorados, 0,74 s**.
+- RED (31 casos novos ao final de `tests/test_recording.py`, sem alterar runtime): **21 reprovados, 238 aprovados, 1,23 s**. Os 21 cobrem I2-01 (4), I2-02 (2), I2-03 (12), I2-05 (1) e I2-06 (2: `--duration 86401` anunciava autorização; spawn falho referenciava vídeo inexistente). Os outros 10 novos já passavam: comportamento correto ainda sem cobertura (durações 0/-5/nan, códigos 130 e 1, liberação do lock, referência de vídeo após spawn, ausência de aviso sem divergência).
+- GREEN inicial: **257 aprovados, 2 reprovados**. Os dois eram defeito do próprio teste novo: `monkeypatch.undo()` removeu também os fakes da fixture e a segunda chamada usou o MSS real, que tentou abrir o display sintético `:99`, inexistente; a conexão falhou sem captura de pixels. A barreira de sockets não cobre Xlib via ctypes. O `undo()` foi removido e uma fixture autouse em `tests/test_recording.py` passou a substituir o módulo `mss` por stub que falha, sem alterar `tests/conftest.py`.
+- GREEN/REFACTOR final: **259 aprovados, 0 reprovados, 0 ignorados, 1,22 s**, também com `-W error::DeprecationWarning`. Refatoração limitada à revisão do diff; sem mudanças estruturais.
+
+### Achados e correções
+
+| ID | Gravidade | Correção | Regressões |
+| --- | --- | --- | --- |
+| I2-01 | HIGH | `storage.py`: `created → interrupted` permitido | Falha de escrita ou de `Thread.start()` pós-spawn × parada escalonada/SIGKILL não confirmado: `interrupted` persistido; não confirmado bloqueia o próximo `record()` (4) |
+| I2-02 | MEDIUM | `recorder.py`: `threading.Lock` em `_drain()` e na cópia de `diagnostic()` | Drenagem e leitura aguardam o lock (2) |
+| I2-03 | MEDIUM | `display_divergence()` com `:N` ≡ `:N.0`; erro MSS nomeia display consultado e divergência; CLI avisa em stderr antes da autorização; sem fallback | Tabela de equivalências (8), erro MSS sem consultar `$DISPLAY` (3), aviso CLI preservando display configurado (3) |
+| I2-04 | MEDIUM | Rótulo "Evidência fornecida pelo usuário, não reproduzida pelo agente" em README, ROADMAP, REQUIREMENTS e neste registro; REQUIREMENTS "Estado de I2" e título em ARCHITECTURE atualizados | Revisão documental |
+| I2-05 | LOW | `recorder.py`: erro de SIGKILL não confirmado memorizado e relançado | Segunda chamada sem novos sinais/esperas (1) |
+| I2-06 | LOW | CLI valida limites antes da mensagem; `video` só referenciado após existir processo filho | Duração inválida (4), códigos 130/1 (2), lock liberado após exceção (2), spawn falho e filho criado (2) |
+
+Os 31 casos novos são: I2-01 (4), I2-02 (2), I2-03 (14), I2-05 (1) e I2-06 (10). `manifest.py` e o contrato v2 não foram alterados.
+
+### Evidência fornecida pelo usuário, não reproduzida pelo agente
+
+A captura real de 30 s registrada na entrada seguinte permanece com proveniência do operador. O I2.1 não executou captura, não leu vídeos, manifestos experimentais ou `configs/local/record.json`, e não usou GPU/NVENC. Nenhum resultado de 600 s, recursos, timestamps, duplicações ou tempo isolado de parada é declarado.
+
+### Pendências registradas sem implementação (observações do agente)
+
+- **A — sinal repetido após `stop()`:** handlers restaurados após a parada; Ctrl+C/SIGTERM durante gravação do log, inspeção FFprobe (até 10 s), `recorder.close()` ou escrita final pode deixar o manifesto em `stopping`. O fallback é seguro (bloqueia a raiz, não permite concorrência), mas não há recuperação em I2, e a mensagem do código 130 ("cancelada antes da gravação ou durante finalização") é imprecisa.
+- **B — classificação do motivo:** Ctrl+C durante a escrita do manifesto `recording`/`stopping` é registrado como `stop_reason=error`, não `user`.
+- **C — semântica de `shutdown_seconds`:** quando o FFmpeg termina pela duração, `stop()` encontra o processo já encerrado e mede ≈ 0 s; o campo não representa o tempo de encerramento do CA-07.
+
+### Verificações
+
+- `git diff --exit-code dcb6795 -- requirements.txt .gitignore pytest.ini configs/i1.example.json tests/conftest.py tests/test_cli.py tests/test_config.py tests/test_storage.py tests/test_hardening.py tests/test_r01.py` → saída 0.
+- SHA-256 inicial × final idêntico para esses arquivos, `tests/output/test_nvenc.mp4`, `docs/I1_REVIEW_FIXES.md`, `docs/I2_REVIEW_FIXES.md` e `src/neuropilot_local/manifest.py`. As 452 linhas originais de `tests/test_recording.py` permanecem byte a byte; os 31 casos foram acrescentados ao final. `src/controller/` e `src/dataset/` continuam vazios.
+- `git diff --check` e `git diff --check dcb6795` → saída 0.
+
+### Limitações
+
+Validação exclusivamente sintética: X11, NVENC e o comportamento real das correções durante captura não foram reexercitados. O aviso de display compara texto normalizado e não prova qual servidor X11 está ativo. O lock do diagnóstico não altera o limite de 64 KiB nem o join de 0,25 s. Permanecem as limitações do I2 (lock por raiz, sem recuperação, TOCTOU/hard links, durabilidade) e as pendências A–C. Sem instalação, commit ou início de I3; aguardar a auditoria independente do Antigravity e a aprovação humana.
+
+## 2026-12-10 — Consolidação da primeira captura real do I2 (histórico)
+
+### Escopo, proveniência e preservação
+
+O operador humano informou execução bem-sucedida da primeira captura real e autorizou somente consolidar evidências em README, ROADMAP e neste registro, executar a suíte completa e `git diff --check`. Nenhuma captura adicional, inspeção de vídeo, alteração de fonte/configuração/manifesto, instalação, commit ou avanço a I3 foi autorizado nesta etapa. As alterações de implementação I2 já presentes na árvore foram preservadas.
+
+As informações experimentais abaixo foram fornecidas pelo operador e não reproduzidas pelo agente. O agente não acessou vídeos, manifesto experimental ou conteúdo da configuração local. A decodificação externa e as observações visuais são relatadas, não inspeções próprias. A contagem e o tamanho foram usados apenas em cálculos aritméticos explícitos, separados da interpretação.
+
+### Ambiente e ajustes informados pelo operador
+
+Data da captura: **10/12/2026**. Sessão **049240bd-42d3-4ec2-8378-1224f3e2d6b1**, manifesto schema v2, NeuroPilot 0.2.0, Python 3.12.3, MSS 10.2.0, FFmpeg/FFprobe 6.1.1, NVIDIA RTX 4060 8 GB. Monitor DP-2 e região global (1920,0,1920,1080). Encoder configurado `h264_nvenc`, preset p4, CQ 23, 60 FPS nominais; codec observado pelo operador: H.264.
+
+O exemplo original apontava para display `:0`; testes explícitos do operador com MSS falharam em `:0` e tiveram sucesso em `:1`, display ativo naquela sessão X11. Foi criada configuração completa privada em `configs/local/record.json`, com `display=:1` e `sessions_root=../../data/sessions`. Esse caminho é relativo ao diretório do JSON (`configs/local/`) e chega a `data/sessions/` na raiz do projeto. O exemplo situado em `configs/` usa `../data/sessions`; a profundidade do arquivo explica a diferença. A captura funcionou após esses ajustes, sem alteração de código-fonte pelo operador.
+
+Proteção relatada pelo operador e reconfirmada pelo agente: `git check-ignore -v configs/local/record.json` retornou `.gitignore:66:/configs/local/`. Essa consulta verifica a regra de versionamento, sem ler o conteúdo privado. A configuração local e o exemplo versionado não foram modificados nesta consolidação.
+
+### Resultados quantitativos fornecidos
+
+| Medida ou campo | Valor informado | Proveniência/observação |
+| --- | --- | --- |
+| Duração solicitada / vídeo | 30 s / 30 s | Relato do operador |
+| Tempo total da operação | 30,382924 s | Não é tempo isolado de encerramento; `shutdown_seconds` não foi fornecido nesta consolidação |
+| Resolução | 1920 × 1080 | Relato do operador |
+| Frames contabilizados por FFprobe | 1785 | Método detalhado e PTS por frame não fornecidos; contagem não reinspecionada pelo agente |
+| Tamanho | 74.586.272 bytes | Relato do operador |
+| Estado / motivo | `completed` / `duration` | Relato do operador sobre manifesto v2 |
+| Returncode / forced | 0 / false | Relato do operador |
+| Diagnóstico FFmpeg | 0 bytes | Arquivo vazio segundo o operador; não foi lido pelo agente |
+| Decode integral externo por CPU | Retorno 0, sem erros reportados | Validação externa realizada pelo operador |
+| `decode_checked` no manifesto original | false | Inspeção interna continua básica; manifesto não foi corrigido retroativamente |
+| Testes anteriores informados | 228 aprovados, zero falhas e ignorados | Resultado histórico fornecido, distinto da reexecução desta etapa |
+
+### Métricas calculadas a partir desses valores
+
+O agente conferiu aritmeticamente, sem acessar artefatos: contagem nominal = 30 × 60 = **1800 frames**; diferença nominal = 1800 − 1785 = **15 frames**; taxa média estimada = 1785 / 30 = **59,50 FPS**; desvio da contagem = 15 / 1800 × 100 = **0,833333…%** (0,8333% arredondado). Bitrate médio estimado do arquivo = 74.586.272 × 8 / 30 / 1.000.000 = **19,8896725… Mbps**, aproximadamente **19,89 Mbps**, incluindo overhead de contêiner.
+
+Esses cálculos não demonstram perda de 15 observações nem ausência de frames duplicados. Sem examinar timestamps e mecanismos de contagem/captura, a causa da diferença permanece indeterminada. A proximidade com limites numéricos propostos não aprova integralmente CA-03. Tempo total não é convertido em latência de parada ou em garantia de CA-07.
+
+### Avaliações qualitativas do operador
+
+O monitor autorizado foi registrado corretamente. Os primeiros 5 a 10 s mostraram a tela de entrada do jogo; o restante apresentou qualidade visual satisfatória. A reprodução foi percebida como equivalente à experiência original e não houve queda perceptível de qualidade durante execução simultânea do simulador e gravador. São avaliações humanas, não medições de CPU/GPU/RAM, FPS do simulador ou latência. Não se afirma ausência de impacto computacional. A presença da tela de entrada limita também a interpretação do trecho como carga contínua de pilotagem.
+
+### Situação de I2, melhorias futuras e limites
+
+A evidência humana agora sustenta captura real de 30 s, região correta, H.264 com encoder NVENC configurado, finalização normal e decode externo bem-sucedido no ambiente relatado. Ela supera a pendência histórica de executar a primeira captura, sem transformar as integrações sintéticas anteriores em captura real do agente. **I2 aguarda aprovação humana para encerramento definitivo**; o limiar de parada isolada não foi medido nos dados fornecidos.
+
+Melhorias futuras apenas documentadas: resolver display dinamicamente com origem/precedência explícita (avaliando `DISPLAY`, por exemplo) e tornar diagnósticos MSS mais informativos, distinguindo conexão de geometria e indicando o display solicitado. Não implementar ou trocar silenciosamente display/monitor nesta etapa.
+
+Permanecem pendentes o experimento de 600 s, métricas instrumentais de recursos, caracterização temporal/duplicações, repetibilidade e os demais critérios completos CA-01 a CA-09. O decode externo não altera o escopo da inspeção interna nem justifica reescrever o manifesto. I3 não foi iniciado, e a consolidação não concede autorização para novas funcionalidades ou capturas.
+
+### Verificações desta consolidação
+
+- `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -p no:cacheprovider` → **228 aprovados, 0 reprovados, 0 ignorados, 0,81 s** nesta etapa. Foram usados os testes sintéticos existentes, sem novas capturas ou acesso aos vídeos do operador.
+- `git diff --check` → saída 0, sem apontamentos. Referências locais e ausência de espaços finais nos três documentos também foram conferidas diretamente.
+- Comparação SHA-256 com snapshot do início da consolidação confirmou mudanças apenas em `README.md`, `ROADMAP.md` e `docs/DEVELOPMENT_LOG.md`; nenhum arquivo-fonte, teste, dependência, exemplo ou outro documento foi alterado nesta etapa. A configuração local e os artefatos experimentais não foram abertos. Nenhum arquivo foi adicionado ao índice e nenhum commit foi criado.
+
+## 2026-12-10 — I2: gravação mínima (histórico anterior à captura do operador)
+
+### Autorização, base e escopo
+
+Após commit/push de I1.1/R-01 em `dcb6795` (`dcb67952fbfb91909b5affc132799da31fcb4132`), o usuário autorizou avançar ao I2. A árvore estava limpa e sincronizada na inspeção inicial. Consultados os seis documentos e código/testes existentes. Escopo: Video Recorder, Session Manager, CLI de gravação e inspeção básica por FFprobe; nenhuma instalação, mudança de sistema, serviço externo, captura de eventos de controle, atuação ou treinamento. I3 e posteriores não autorizados.
+
+Foi solicitada confirmação para captura real de 30 s em DP-2/MSS 1, 1920 × 1080, origem global (1920,0), sem áudio. Não houve resposta até esta entrega. Por isso nenhuma captura real foi executada e não se declara conclusão experimental de I2. A implementação e as demais validações independentes foram concluídas enquanto se aguarda essa decisão.
+
+### Decisões e entregas implementadas
+
+- Aplicação local 0.2.0, sem novas dependências. Novos `recorder.py`, `session.py` e `tests/test_recording.py`; extensão de manifesto, storage, CLI e documentação.
+- `create` e documentos v1 preservados. Novas gravações usam schema v2 com estado e objeto `recording`; sem migração implícita. Estados ativos sem resultados finais; `completed` exige saída normal, versões de ferramentas e inspeção básica válida; campos ausentes ficam nulos. Configuração/criação/início e registros finais v2 imutáveis.
+- `record --config ... --duration 30 --confirm-capture` em primeiro plano. Ctrl+C/SIGTERM são solicitações de parada do subprocesso, não eventos coletados do simulador. Sem daemon/comando de sinalização por PID persistido.
+- Preflight local: ferramentas/versões, presença de encoder listado e conferência de geometria do MSS já instalado, sem captura de pixels pelo MSS. Display restrito a X11 local; limites de integração documentados, sem alterar validação de configuração administrativa.
+- FFmpeg recebe lista argv, sem shell/stdin interativo, origem global explícita, H.264 NVENC p4/CQ 23 inicial, sem áudio, cursor X11 desativado, `-n` e saída MKV preservada. Não há fallback para CPU no produto ou remux nesta fase. CPU/libx264 foi usado exclusivamente nas integrações sintéticas abaixo.
+- Lock advisory Linux por raiz impede gravadores simultâneos nessa raiz. Catálogo ativo/incompleto ou encerramento não confirmado bloqueia nova gravação, sem reparo automático. Raízes distintas não compartilham lock.
+- Subprocesso em sessão própria, diagnóstico stderr drenado por thread com cauda de 64 KiB. Encerramento idempotente INT→TERM→KILL com esperas 5/3/1,5 s. Repetição de sinais é ignorada no proprietário principal durante stop, restaurando handlers depois. Escalonamento/watchdog/erro não gera sucesso falso; falha de persistência não dispensa tentativa única de parar o filho.
+- Tempos UTC e intervalos monotônicos separados; `shutdown_seconds` refere-se a término confirmado e fica nulo se ausente. `elapsed_seconds` mede intervalo observado da tentativa de gravação, sem afirmar duração exata dos frames ou término de filho não confirmado.
+- Inspeção básica exige arquivo não vazio, stream H.264 único, dimensões corretas, duração positiva finita e FFprobe sem erros. `decode_checked=false` é explícito: decode completo, FPS efetivo e Quality Analyzer não foram incorporados antecipadamente. Manifesto de resultado sai em stdout; falhas retornam 1, cancelamento fora do ciclo de captura 130, sintaxe 2.
+
+### Testes automatizados observados
+
+Comando: `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -p no:cacheprovider`.
+
+- Baseline: **174 aprovados, 0 reprovados, 0 ignorados, 0,37 s**.
+- Primeira rodada nova: 217 aprovados e uma falha na fixture de preflight, que simulava cabeçalho FFmpeg para FFprobe. A fixture foi corrigida para testar ausência de NVENC com versões válidas; nenhum teste anterior foi removido ou enfraquecido.
+- Após correção da fixture: 218 aprovados; ampliações de falhas relevantes chegaram a 226 aprovados.
+- Suíte final: **228 aprovados, 0 reprovados, 0 ignorados, 0,69 s**. Os 174 anteriores permanecem intactos e foram adicionados 54 casos.
+
+Cobertura nova: argv/região/limites; ferramentas ausentes e erros/timeout; geometria divergente; compatibilidade v1/v2; transições inválidas e imutabilidade; sucesso e falha do filho; Ctrl+C, watchdog, sinais e stop idempotente; término não confirmado bloqueando novo gravador; falhas de spawn/thread/persistência inicial/final; diagnóstico limitado e Unicode inválido; exclusão por lock e rejeição de symlink; inspeção malformada, codec/dimensões/duração inválidos, arquivo ausente/vazio; CLI com confirmação obrigatória, duração e códigos de saída. Os testes usam diretórios temporários, subprocessos simulados e nenhuma tela/GPU/dispositivo/rede. A barreira autouse original contra processos/conexões reais foi preservada.
+
+### Integrações locais reais, somente com dados sintéticos em CPU
+
+1. `ffmpeg -hide_banner -version` e `ffprobe -hide_banner -version`: observado **6.1.1-3ubuntu5**. `preflight()` executado localmente confirmou cabeçalhos de versão e `h264_nvenc` listado. A listagem não prova disponibilidade da GPU ou captura real.
+2. Script temporário via `PYTHONPATH=src neuropilot/bin/python`: FFmpeg gerou `lavfi testsrc2=size=1920x1080:rate=60`, duração 2 s, libx264/ultrafast, duas threads, MKV, sem áudio, em `TemporaryDirectory`. Comando retornou 0. `inspect_video` com FFprobe real retornou H.264/1920×1080/2,0 s; arquivo com **6.876.091 bytes**. FFmpeg com `-protocol_whitelist file -i <sintético> -map 0:v:0 -f null -` decodificou integralmente com saída 0. Nenhuma tela/GPU ou dado privado usado, e o diretório foi removido pelo contexto temporário.
+3. Segunda integração usou `VideoRecorder` com a mesma fonte sintética, `-re`, libx264 e duração nominal 30 s, interrompida pelo script após espera de 0,5 s. `stop()` enviou SIGINT e retornou **255, forced=false, shutdown_seconds=0,03147943299700273**. FFprobe observou H.264/1080p/**0,984 s**; decode completo por CPU retornou 0. Uma segunda chamada a stop retornou o mesmo resultado. Isso valida processo/inspeção no ambiente, não captura X11, NVENC ou a meta temporal real.
+4. `PYTHONPATH=src neuropilot/bin/python -m neuropilot_local record --help`: saída 0 e opções documentadas. O comando real de captura não foi executado. `git diff --exit-code HEAD -- requirements.txt .gitignore configs/i1.example.json tests/conftest.py tests/test_config.py tests/test_storage.py tests/test_cli.py tests/test_hardening.py tests/test_r01.py`: saída 0, confirmando preservação dos arquivos e testes anteriores.
+
+### Critérios de saída e limitações reais
+
+Atendidos no código e em simulação: gerenciamento de processo/estado, configuração explícita, seleção geométrica, finalização idempotente, falhas sem sucesso falso, catálogo compatível e inspeção básica. Integrações reais confirmaram inspeção e parada de fonte sintética em CPU, com decode completo desses arquivos. Não se reutilizaram gravações do usuário como fixtures.
+
+Pendentes para aceitar integralmente I2: autorização e captura real de 30 s, confirmação visual da região, funcionamento de X11/NVENC no sandbox, decode do arquivo capturado e medição de encerramento nesse cenário. Também permanece futura a meta de 600 s com simulador; não há alegação de desempenho equivalente ao benchmark do usuário. RF-01/02/03/05/10 avançaram no recorte de I2, RF-07 somente na inspeção básica; requisitos/CA do MVP não foram declarados integralmente concluídos.
+
+Limitações: Linux/X11, MSS e ferramentas já instaladas; encoder listado pode falhar na inicialização real; lock por raiz e não global; SIGKILL do proprietário, falha final de disco ou término não confirmado exigem revisão explícita futura. Esperas de stop são limitadas, mas não se garante reaping de processo irrecuperável no kernel; isso é marcado como interrupção, não sucesso. Mantêm-se limites de TOCTOU/hard links/durabilidade anteriores. Sem monitoramento de recursos/reserva dinâmica, recuperação, remux, relatórios completos, reprodução ou dashboard; pertencem a I3/I4/I5. Nenhum commit ou acesso externo ao sandbox nesta etapa.
+
+## 2026-12-09 — I1.1 R-01: validação após normalização (histórico)
 
 O usuário informou nova revisão independente do Antigravity com parecer `APPROVED WITH MINOR CHANGES`, reprodução dos 168 testes e resolução dos achados anteriores, restando R-01 em `paths.py:45–48`. Esses resultados são evidências fornecidas pelo usuário. A autorização atual cobre exclusivamente R-01, teste de regressão e registro; nenhum avanço para I2 ou commit está autorizado.
 

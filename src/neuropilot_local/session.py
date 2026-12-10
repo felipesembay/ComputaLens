@@ -1,0 +1,162 @@
+"""Foreground session lifecycle; no daemon, remote control or PID-file signaling."""
+
+import fcntl
+import os
+import signal
+import subprocess
+import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from .config import Configuration
+from .errors import NeuroPilotError
+from .paths import reject_symlinks, validate_root
+from .recorder import (
+    StopResult, VideoRecorder, check_monitor, inspect_video, monitor_geometry,
+    preflight, recording_command, validate_capture_config,
+)
+from .storage import SessionStorage
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+@contextmanager
+def termination_requests() -> Iterator[None]:
+    """Treat SIGTERM like Ctrl+C in the foreground owner, restoring the handler."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    def interrupt(signum: int, frame: Any) -> None:
+        raise KeyboardInterrupt
+
+    previous = signal.signal(signal.SIGTERM, interrupt)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+
+@contextmanager
+def recording_lock(root: Path) -> Iterator[None]:
+    """Kernel advisory lock: at most one recorder per authorized storage root."""
+    validate_root(root)
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / ".recording.lock"
+    reject_symlinks(path)
+    descriptor = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        try:
+            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise NeuroPilotError("Já existe uma gravação ativa nesta raiz de sessões.") from exc
+        yield
+    finally:
+        os.close(descriptor)  # Closing releases the lock; never unlink a live lockfile.
+
+
+class SessionManager:
+    def __init__(self, config: Configuration, *, recorder: VideoRecorder | None = None) -> None:
+        self.config = config
+        self.storage = SessionStorage(config.sessions_root)
+        self.recorder = recorder or VideoRecorder()
+
+    def _capture(self, data: dict[str, Any], command: list[str],
+                 video_name: str) -> tuple[str, StopResult | None, BaseException | None]:
+        reason = "duration"
+        result: StopResult | None = None
+        error: BaseException | None = None
+        record = data["recording"]
+        record["started_at"] = utc_now()
+        started = time.monotonic()
+        try:
+            try:
+                self.recorder.start(command)
+            finally:
+                if self.recorder.process is not None:  # Spawned child may have created the video.
+                    data["artifacts"]["video"] = video_name
+            data["state"] = "recording"
+            self.storage.write_manifest(data)
+            try:
+                self.recorder.wait(float(self.config.to_dict()["video"]["duration_seconds"]) + 10)
+            except KeyboardInterrupt:
+                reason = "user"
+            except subprocess.TimeoutExpired:
+                reason = "watchdog"
+            data["state"] = "stopping"
+            self.storage.write_manifest(data)
+        except (Exception, KeyboardInterrupt) as exc:
+            error = exc
+            reason = "error"
+        finally:
+            if self.recorder.process is not None:
+                try:
+                    result = self.recorder.stop()  # Exactly one bounded stop attempt, even after persistence failure.
+                except (Exception, KeyboardInterrupt) as exc:
+                    if error is not None:
+                        error.add_note(f"Falha adicional de encerramento: {exc!r}")
+                    else:
+                        error = exc
+                    record["forced"] = True
+            record["ended_at"] = utc_now()
+            record["elapsed_seconds"] = max(0.0, time.monotonic() - started)
+        return reason, result, error
+
+    def record(self) -> dict[str, Any]:
+        with termination_requests():
+            return self._record()
+
+    def _record(self) -> dict[str, Any]:
+        validate_capture_config(self.config)
+        tools = preflight()
+        check_monitor(self.config, monitor_geometry(self.config.to_dict()["display"]))
+        with recording_lock(self.storage.root):
+            for entry in self.storage.catalog():
+                if entry.get("state") in ("recording", "stopping"):
+                    raise NeuroPilotError("Há sessão ativa/incompleta no catálogo; recuperação explícita é reservada a I3.")
+                if entry.get("state") == "interrupted":
+                    previous = self.storage.read(entry["session_id"])["recording"]
+                    if previous["forced"] and previous["returncode"] is None:
+                        raise NeuroPilotError("Encerramento anterior não confirmado; verifique processos antes de nova gravação.")
+            data = self.storage.create(self.config, recording=True)
+            data["versions"].update(ffmpeg=tools["ffmpeg_version"], ffprobe=tools["ffprobe_version"])
+            directory = self.storage.root / data["session_id"]
+            video = directory / "recording.mkv"
+            diagnostic = directory / "ffmpeg.log"
+            data["artifacts"] = {"diagnostic": diagnostic.name}
+            command = recording_command(self.config, tools["ffmpeg"], video)
+            reason, result, error = self._capture(data, command, video.name)
+            record = data["recording"]
+            record["stop_reason"] = reason
+            if result is not None:
+                record["returncode"] = result.returncode
+                record["forced"] = result.forced
+                record["shutdown_seconds"] = result.elapsed_seconds
+            try:
+                with diagnostic.open("xb") as stream:
+                    payload = self.recorder.diagnostic().encode("utf-8")[-64 * 1024:]
+                    stream.write(payload.decode("utf-8", errors="ignore").encode("utf-8"))
+                if error is not None:
+                    raise NeuroPilotError(f"Falha de gravação: {type(error).__name__}: {str(error) or 'operação interrompida'}") from error
+                if result is None or result.forced or reason == "watchdog":
+                    raise NeuroPilotError("Gravação interrompida por watchdog ou encerramento forçado.")
+                allowed_codes = (0, 255) if reason == "user" else (0,)
+                if result.returncode not in allowed_codes:
+                    raise NeuroPilotError(f"FFmpeg encerrou com código {result.returncode}; consulte o diagnóstico local.")
+                record["inspection"] = inspect_video(video, tools["ffprobe"], self.config)
+                data["state"] = "completed"
+            except (Exception, KeyboardInterrupt) as exc:
+                data["state"] = "interrupted" if record["forced"] or reason == "watchdog" else "failed"
+                record["error"] = str(exc) or type(exc).__name__
+                if reason not in ("user", "watchdog"):
+                    record["stop_reason"] = "error"
+            finally:
+                self.recorder.close()
+            self.storage.write_manifest(data)
+            return data

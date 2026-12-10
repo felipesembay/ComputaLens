@@ -1,19 +1,22 @@
-"""Administrative CLI; commands never start recording or inspect devices."""
+"""Local administrative commands and explicitly confirmed recording."""
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Sequence
 
-from .config import load_config
+from .config import load_config, validate_config
 from .errors import NeuroPilotError
+from .recorder import display_divergence, validate_capture_config
+from .session import SessionManager
 from .storage import SessionStorage
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m neuropilot_local",
-        description="NeuroPilot I1 — registros locais, sem gravação.",
+        description="NeuroPilot — sessões locais e gravação manual X11.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
     for name, help_text in (
@@ -27,14 +30,36 @@ def build_parser() -> argparse.ArgumentParser:
     show = commands.add_parser("show", help="Detalhar um manifesto válido.")
     show.add_argument("--root", required=True)
     show.add_argument("session_id")
+    record = commands.add_parser("record", help="Gravar em primeiro plano; Ctrl+C solicita parada controlada.")
+    record.add_argument("--config", required=True)
+    record.add_argument("--confirm-capture", action="store_true", required=True,
+                        help="Confirmar que a região configurada pode ser gravada.")
+    record.add_argument("--duration", type=float, help="Duração em segundos para esta gravação.")
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        if args.command in ("validate-config", "create"):
+        if args.command in ("validate-config", "create", "record"):
             config = load_config(args.config)
+            if args.command == "record":
+                if args.duration is not None:
+                    values = config.to_dict()
+                    values["video"]["duration_seconds"] = args.duration
+                    config = validate_config(values, base_dir=config.sessions_root.parent)
+                validate_capture_config(config)  # Reject capture limits before announcing authorization.
+                divergence = display_divergence(config.to_dict()["display"], os.environ.get("DISPLAY"))
+                if divergence is not None:
+                    print(f"Aviso: {divergence}", file=sys.stderr)
+                region = config.to_dict()["global_region"]
+                print(f"Gravação autorizada da região {region}; Ctrl+C solicita parada.", file=sys.stderr)
+                result = SessionManager(config).record()
+                print(json.dumps(result, ensure_ascii=True, indent=2, allow_nan=False))
+                if result["state"] != "completed":
+                    print(f"Erro: sessão {result['session_id']} terminou como {result['state']}.", file=sys.stderr)
+                    return 1
+                return 0
             if args.command == "validate-config":
                 result = config.to_dict()
             else:
@@ -47,6 +72,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (NeuroPilotError, OSError) as exc:
         print(f"Erro: {exc}", file=sys.stderr)
         return 1
+    except KeyboardInterrupt:
+        print("Operação cancelada antes da gravação ou durante finalização; confira o catálogo.", file=sys.stderr)
+        return 130
 
 
 if __name__ == "__main__":
