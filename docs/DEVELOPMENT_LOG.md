@@ -1,5 +1,207 @@
 # Registro de desenvolvimento
 
+## 2026-12-10 — Encerramento formal de I3 e I3.1
+
+### Decisão e autorização (fornecidas pelo usuário)
+
+O operador humano aprovou a validação operacional em hardware real (gravação preliminar de 60 s e teste de encerramento manual por `Ctrl+C`) e autorizou a consolidação documental final e o **encerramento formal de I3 e I3.1**:
+
+- **I3 e I3.1:** formalmente aprovados e encerrados.
+- **Auditoria independente:** parecer **`APPROVED`** (evidência fornecida pelo usuário); oito achados (`I3-01` a `I3-08` de [I3_REVIEW_FIXES.md](I3_REVIEW_FIXES.md)) corrigidos.
+- **Baseline final de testes sintéticos:** **372 testes aprovados**, zero falhas, zero ignorados.
+- **Validação operacional de 60 segundos:** aprovada pelo operador humano (registrada na entrada seguinte).
+- **Validação operacional de encerramento manual (`Ctrl+C`):** aprovada pelo operador humano (registrada abaixo).
+- **Melhorias opcionais e recuperação explícita:** permanecem registradas como dívida técnica, sem implementação.
+- **Próximo incremento previsto:** **I4 — Qualidade e relatórios**, **ainda não autorizado para implementação**.
+
+Autorização desta etapa: exclusivamente consolidação documental (`AGENTS.md`, `README.md`, `ROADMAP.md`, `docs/REQUIREMENTS.md` e `docs/DEVELOPMENT_LOG.md`), suíte completa com avisos tratados como erros (`-W error`) e `git diff --check`. Nenhuma modificação de código ou testes, leitura de artefatos privados (`data/sessions/`, `configs/local/`, credenciais), nova captura, consulta a hardware, instalação de dependências, commit ou início de I4 foi autorizado. O commit permanece sob responsabilidade do operador humano.
+
+### Evidências do teste de encerramento manual por `Ctrl+C` (evidência fornecida pelo operador humano, não reproduzida pelo agente)
+
+**Session ID:** `ebbc209f-b79e-4b28-9221-eab41cfac56a`.
+
+#### Encerramento e processos
+
+| Campo ou indicador | Valor fornecido pelo operador | Observação / limite |
+| --- | --- | --- |
+| `schema_version` | `3` | Manifesto v3 |
+| `state` | `completed` | Encerramento limpo + inspeção básica válida |
+| `recording.stop_reason` | `user` | Parada manual solicitada via `Ctrl+C` |
+| `recording.stop_requested` | `true` | Pedido de parada registrado |
+| `recording.shutdown_seconds` | `0.26381001200002174` | Abaixo do limite de ≤ 10 s do CA-07 **nesta sessão**, sem representar validação de todos os cenários |
+| `recording.returncode` | `255` | Retorno do FFmpeg ao `SIGINT`; **não** usado isoladamente como evidência de integridade do vídeo |
+| `recording.forced` | `false` | Sem escalonamento para `SIGTERM`/`SIGKILL` |
+| Código de saída da CLI (`EXIT`) | `0` | Saída normal para `completed` com `stop_reason == "user"` |
+| `PGREP` / processos residuais | `PGREP=1` | Nenhum processo residual correspondente encontrado |
+| `recording.experimental_evaluation` | `not_evaluated` | Mantido não avaliado automaticamente |
+
+#### Vídeo
+
+| Medida ou verificação | Valor fornecido pelo operador | Observação / limite |
+| --- | --- | --- |
+| Codec / resolução | H.264 / 1920 × 1080 | Relato do operador |
+| FPS nominal / duração | 60 FPS / 29,35 s | Relato do operador |
+| Quadros registrados / nominais esperados | 1.746 / 1.761 | Conferência aritmética: 29,35 × 60 = 1.761; diferença = 15 quadros. **Não classificar a diferença de 15 quadros como descarte ou duplicação** sem evidências adicionais |
+| Tamanho (`final_video_bytes`) | 70.217.624 bytes | Relato do operador |
+| Decodificação completa por CPU | `DECODE=0` | Validação externa de integridade independente de `returncode: 255` |
+| `ffmpeg.log` | Vazio | Relato do operador; arquivo não lido pelo agente |
+
+#### Telemetria (`resources.jsonl` e `manifest.monitoring.resources`)
+
+| Campo ou indicador | Valor fornecido pelo operador | Observação / limite |
+| --- | --- | --- |
+| `status` | `complete` | Escrita completa dos registros JSONL (não afirma disponibilidade de 100% de todas as métricas) |
+| `expected_samples` / `attempted_samples` / `written_samples` | `30` / `29` / `29` | `missed: 0`; `final_samples: 1`; total de **32 registros JSONL** (1 cabeçalho + 29 periódicas + 1 final + 1 resumo) |
+| `temporal_coverage` | `0.966667` | Conferência aritmética: 29 / 30 ≈ 0,966667 (96,67%) |
+| `collector_errors` / `error` | `0` / `null` | Sem erros de coleta reportados |
+| Consistência JSONL × manifesto | Consistente | Contadores e indicadores comuns do resumo JSONL consistentes com o manifesto |
+| CPU da árvore de processos | 28 válidas; disponibilidade `96,5517%`; cobertura efetiva `93,3333%` | **Não inferir a causa da amostra indisponível de CPU** |
+| Demais métricas apresentadas | 29 válidas; disponibilidade `100%`; cobertura efetiva `96,6667%` | Valores individuais de consumo computacional não fornecidos e não inferidos |
+| `gpu_returncode` / `gpu_start_error` / `gpu_stop_error` | `0` / `null` / `null` | `gpu_unsupported_fields: []`; `host_unavailable: null` |
+
+#### Armazenamento (`monitoring.storage_guard`, `preflight` e `budget`)
+
+| Campo | Valor fornecido pelo operador |
+| --- | --- |
+| `preflight_free_bytes` | `163431092224` |
+| `min_free_bytes_observed` | `163359080448` |
+| `reserve_bytes` | `5368709120` |
+| `video_budget_bytes` | `4294967296` |
+| `final_video_bytes` | `70217624` |
+| `exceeded` | `false` |
+| `storage_guard.status` | `stopped` |
+| `degraded` / `failed_checks` | `false` / `0` |
+| `trigger` / `last_error` | `null` / `null` |
+
+### Estado após o encerramento e limitações obrigatórias
+
+- **I3 e I3.1: formalmente concluídos e encerrados** (auditoria independente `APPROVED`, 8 achados `I3-01` a `I3-08` corrigidos, 372 testes sintéticos aprovados, validação operacional de 60 s aprovada e validação operacional de encerramento manual por `Ctrl+C` aprovada pelo operador humano).
+- **Próximo incremento previsto: I4 (Qualidade e relatórios)** — **ainda não autorizado para implementação**.
+- **Limitações mantidas explicitamente:**
+  - Todas as evidências operacionais (60 s e `Ctrl+C`) são **fornecidas pelo operador humano, não reproduzidas pelo agente**.
+  - O **CA-04 integral** permanece pendente.
+  - O tempo observado de encerramento (`0,26381001200002174 s`) atende ao limite de 10 s do **CA-07** **nesta sessão**, sem representar validação de todos os cenários (como contenção extrema, escalonamento forçado ou parada protetiva por armazenamento).
+  - O **experimento de 600 segundos** permanece pendente.
+  - `recording.experimental_evaluation` permanece `"not_evaluated"`.
+  - Valores ausentes de consumo computacional não foram inferidos; não se infere a causa da amostra indisponível de CPU nem se classificam os 15 quadros de diferença (ou os 22 da sessão de 60 s) como descarte ou duplicação sem evidências adicionais.
+  - Melhorias opcionais (incluindo recuperação explícita de sessões presas, consolidação global de barreiras em `tests/conftest.py`, resolução dinâmica de display, tratamento de montagens travadas e VRAM por processo) permanecem como **dívida técnica**, sem implementação.
+
+### Verificações do agente no encerramento de I3/I3.1
+
+- `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -W error -p no:cacheprovider` → **372 aprovados, 0 reprovados, 0 ignorados, 2,36 s** (avisos tratados como erros; testes sintéticos preservados sem acesso a hardware, tela, rede ou dados privados).
+- `git diff --check` → saída `0`; conferência de links locais e ausência de espaços finais nos cinco documentos atualizados (`AGENTS.md`, `README.md`, `ROADMAP.md`, `docs/REQUIREMENTS.md`, `docs/DEVELOPMENT_LOG.md`) sem apontamentos.
+- Conferência SHA-256 antes/depois (30 arquivos: `src/neuropilot_local/*.py`, `tests/*.py`, `docs/ARCHITECTURE.md`, `docs/I1_REVIEW_FIXES.md`, `docs/I2_REVIEW_FIXES.md`, `docs/I3_REVIEW_FIXES.md`, `requirements.txt`, `.gitignore`, `pytest.ini`, `configs/i1.example.json`, `tests/output/test_nvenc.mp4`) e `git status --short --untracked-files=all` confirmaram alterações exclusivas nos cinco documentos autorizados.
+- Nenhuma modificação de código ou testes, leitura de artefatos privados, nova captura, consulta a hardware, instalação de dependência, adição ao índice, commit ou início de I4 foi realizado. O commit fica a cargo do operador humano.
+
+## 2026-12-10 — Consolidação da validação preliminar de 60 s (I3/I3.1) e roteiro do teste de Ctrl+C
+
+### Escopo, aprovação preliminar e proveniência
+
+O operador humano aprovou a **validação preliminar de 60 segundos** e autorizou exclusivamente:
+
+1. A consolidação documental das evidências da primeira gravação real monitorada de 60 s em `docs/DEVELOPMENT_LOG.md`, `ROADMAP.md` e `AGENTS.md`;
+2. A preparação do roteiro para o **teste de encerramento manual por `Ctrl+C`**, a ser executado pelo operador humano em ambiente civil.
+
+Todas as informações experimentais da sessão de 60 s abaixo constituem **evidência fornecida pelo operador humano, não reproduzida pelo agente nesta conversa**. O agente não acessou `data/sessions/`, vídeos privados, configurações privadas (`configs/local/`) ou credenciais, não executou capturas nem consultas a hardware, não inferiu valores ausentes, não modificou código ou testes, não criou commits e não iniciou I4. O encerramento formal de **I3/I3.1** permanece pendente dos resultados do teste de `Ctrl+C` e de aprovação humana explícita.
+
+### Evidências da validação preliminar de 60 segundos (evidência fornecida pelo operador humano, não reproduzida pelo agente)
+
+#### Manifesto v3
+
+| Campo ou indicador | Valor fornecido pelo operador | Observação / limite |
+| --- | --- | --- |
+| `state` | `completed` | Integridade técnica básica na finalização; não julga critérios CA |
+| `recording.stop_reason` | `duration` | Término natural pela duração configurada |
+| `recording.returncode` | `0` | Retorno do processo FFmpeg |
+| Código de saída da CLI | `0` | Retorno normal da CLI `record` |
+| `recording.forced` | `false` | Sem escalonamento forçado |
+| `recording.shutdown_seconds` | `null` | Sem pedido antecipado de parada; CA-07 não medido nesta sessão |
+| `recording.experimental_evaluation` | `not_evaluated` | Nenhum critério CA é julgado automaticamente |
+| `session_id` | Não fornecido nesta conversa | Não inferido nem consultado pelo agente |
+
+#### Vídeo
+
+| Medida ou verificação | Valor fornecido pelo operador | Observação / limite |
+| --- | --- | --- |
+| Codec / resolução | H.264 / 1920 × 1080 | Relato do operador |
+| Duração / FPS nominal | 60,0 s / 60 FPS | Relato do operador |
+| Quadros esperados (nominais) | 3.600 | Conferência aritmética: 60 × 60 = 3.600 |
+| Quadros registrados | 3.578 | Relato do operador |
+| Diferença frente ao nominal | 22 quadros (≈ 99,39% registrados) | Conferência aritmética: 3.600 − 3.578 = 22; 3.578 / 3.600 ≈ 99,39%. **Não classificar como quadros descartados** nem afirmar ausência de duplicações sem evidência adicional (estatísticas de drop/dup ou PTS) |
+| Tamanho aproximado | ≈ 139 MB | Valor aproximado fornecido; contagem exata de bytes não fornecida |
+| Decodificação completa | Código de retorno `0` | Evidência fornecida pelo operador |
+| `ffmpeg.log` | Vazio | Relato do operador; arquivo não lido pelo agente |
+
+#### Telemetria (`resources.jsonl`), GPU, armazenamento e processos
+
+- **Telemetria (`resources.jsonl`):** cabeçalho presente; **60 amostras periódicas**; **1 amostra final**; resumo presente; numeração contínua; resumo idêntico ao registrado no manifesto (`manifest.monitoring.resources`); **cobertura temporal observada de 98,4%**; nenhuma amostra perdida reportada; nenhum erro de coleta reportado; nenhum valor ausente substituído por zero.
+- **GPU (`nvidia-smi`):** **8 campos** consultados pelo `nvidia-smi` apresentaram valores reais; nenhum campo identificado como não suportado; código de retorno do `nvidia-smi`: `0`. Os valores individuais das métricas de GPU, CPU, RAM e VRAM **não foram fornecidos nesta conversa** e não foram inferidos.
+- **Proteção de armazenamento (`storage_guard` e `budget`):** guarda encerrada normalmente; nenhuma degradação; nenhum gatilho de proteção acionado; tamanho do vídeo dentro do orçamento de 4 GiB.
+- **Encerramento dos processos:** verificador com zero falhas; nenhum processo residual encontrado pela consulta realizada (`PGREP=1`).
+
+#### Limitações e ressalvas mantidas explicitamente
+
+- A validação de 60 segundos é **preliminar** (aprovada pelo operador como validação preliminar, sem encerrar formalmente I3/I3.1).
+- O `session_id` e os valores individuais detalhados de consumo de recursos (GPU, CPU, RAM e VRAM) não foram fornecidos nesta conversa.
+- A cobertura temporal observada foi de **98,4%** (acima do limiar proposto de 95%), porém **o CA-04 não está integralmente validado** (faltam os valores quantitativos detalhados de recursos, métricas p95/máximo e execução do protocolo completo).
+- Os **22 quadros de diferença** não podem ser classificados como descartados, e nenhuma conclusão sobre quadros descartados ou duplicados está autorizada sem evidência adicional.
+- O **CA-07 ainda não foi medido**, pois a gravação terminou naturalmente pela duração (`shutdown_seconds: null`).
+- Não foi comprovada a carga computacional do simulador durante a sessão.
+- O **experimento de 600 segundos** permanece pendente.
+- `recording.experimental_evaluation` permanece `"not_evaluated"`.
+
+### Procedimento preparado para o teste de encerramento manual por `Ctrl+C` (NÃO executado pelo agente)
+
+**Objetivo:** validar em hardware real, durante uma sessão de gravação manual de vídeo em ambiente civil (simulador esportivo civil, sem coleta de controles), o encerramento controlado acionado pelo operador via **`Ctrl+C`**, medindo `shutdown_seconds` para comparação direta com o limite de **≤ 10 segundos** estabelecido no **CA-07**, além de confirmar integridade do vídeo por decodificação completa, consistência entre `resources.jsonl` e manifesto e ausência de processos órfãos.
+
+**Pré-condições (conferir antes de iniciar):**
+
+1. Confirmar display ativo da sessão X11 (`echo $DISPLAY`) e conferir que a configuração privada `configs/local/record.json` (ignorada em `.gitignore:66:/configs/local/`) aponta para o display, monitor/região autorizados e `sessions_root` corretos.
+2. Verificar pelo catálogo que não há sessão ativa/incompleta bloqueando a raiz (`PYTHONPATH=src neuropilot/bin/python -m neuropilot_local list --root data/sessions`) e confirmar que não há processos `ffmpeg` ou `nvidia-smi` residuais antes de iniciar.
+3. Abrir o ambiente civil / simulador esportivo civil na região configurada (pilotagem manual; sem aquisição de eventos de controle).
+
+**Execução pelo operador (em primeiro plano, a partir da raiz do repositório):**
+
+```bash
+PYTHONPATH=src neuropilot/bin/python -m neuropilot_local record \
+  --config configs/local/record.json \
+  --duration 60 \
+  --confirm-capture
+```
+
+1. Aguardar a confirmação de captura em andamento por cerca de **15 a 20 segundos** (tempo suficiente para gerar amostras periódicas em `resources.jsonl`, mantendo margem ampla antes do término automático de 60 s).
+2. Pressionar **`Ctrl+C` uma única vez** no terminal em primeiro plano e aguardar o retorno completo ao prompt, sem enviar sinais repetidos (se ocorrer sinal repetido durante a finalização, registrar o aviso de sinal adiado emitido em `stderr`).
+3. Capturar imediatamente o código de saída da CLI (`echo $?`), eventuais mensagens em `stderr` e o `session_id` do JSON impresso em `stdout`.
+
+**Itens obrigatórios a registrar e verificar (substituir `<UUID>` pelo `session_id` gerado):**
+
+1. **Estado final do manifesto (`state`):** inspecionar via `PYTHONPATH=src neuropilot/bin/python -m neuropilot_local show --root data/sessions <UUID>`. Esperado em encerramento limpo: `state == "completed"` (com `"schema_version": 3` e `recording.experimental_evaluation == "not_evaluated"`). Se houver escalonamento ou falha, registrar `"interrupted"` ou `"failed"` e o campo `recording.error`.
+2. **Motivo da parada (`recording.stop_reason`):** esperado `"user"` (salvo se a guarda de armazenamento disparar antes, caso em que apareceria `"storage"` ou `"guard_unavailable"`).
+3. **`recording.stop_requested`:** esperado `true`.
+4. **`recording.shutdown_seconds` (comparação com CA-07):** registrar o valor numérico obtido (intervalo monotônico do primeiro pedido de parada ao FFmpeg até a saída observada) e compará-lo explicitamente ao limite de **10 segundos** estabelecido no **CA-07** (`shutdown_seconds <= 10.0`).
+5. **Código de retorno do FFmpeg (`recording.returncode`):** registrar o código exato retornado pelo FFmpeg (em parada via `SIGINT`, o contrato v3 aceita `0` ou `255` para `completed`). **Regra obrigatória:** não considerar exclusivamente o código de retorno do FFmpeg (`0` ou `255`) como evidência de integridade do vídeo.
+6. **Código de saída da CLI:** registrar o retorno de `echo $?` (esperado `0` quando `state == "completed"` e `stop_reason == "user"`; `1` em `failed`/`interrupted`; `3` em parada protetiva de armazenamento; `130` apenas se cancelado antes do início da captura).
+7. **Indicador de encerramento forçado (`recording.forced`):** esperado `false`; se `true`, indica escalonamento forçado (`SIGTERM`/`SIGKILL`), impedindo `state == "completed"`.
+8. **Integridade do vídeo por decodificação completa:** não se apoiar apenas em `recording.returncode` nem na inspeção básica (`inspection.decode_checked == false`). Conferir `data/sessions/<UUID>/recording.mkv` não vazio (`ls -lh`), inspecionar metadados e contagem de quadros via `ffprobe -v error -protocol_whitelist file -show_streams -show_format -count_frames -of json data/sessions/<UUID>/recording.mkv` e executar **decodificação completa externa por CPU**:
+
+   ```bash
+   ffmpeg -v error -protocol_whitelist file -i data/sessions/<UUID>/recording.mkv -map 0:v:0 -f null -
+   echo $?
+   ```
+
+   Registrar o código de retorno da decodificação (esperado `0`), `stderr` (esperado vazio), duração/frames observados e tamanho/conteúdo de `data/sessions/<UUID>/ffmpeg.log`.
+9. **Consistência entre `resources.jsonl` e manifesto:** verificar que `data/sessions/<UUID>/resources.jsonl` contém `"kind": "header"`, amostras `"kind": "sample"` (`"trigger": "tick"` e `"trigger": "final"`) com numeração contínua e `"kind": "summary"` ao final, e confirmar **correspondência exata** entre `"kind": "summary"` e `manifest.monitoring.resources` (`status`, `expected_samples`, `attempted_samples`, `written_samples`/`samples`, `final_samples`, `missed`, `temporal_coverage`/`coverage`, `valid_samples_by_metric`, `availability_by_metric`, `effective_coverage_by_metric`, `errors_by_source`, `collector_errors`), bem como `monitoring.storage_guard` e `monitoring.budget`.
+10. **Ausência de processos órfãos associados à sessão:** imediatamente após o retorno da CLI, verificar que não restaram processos `ffmpeg` ou `nvidia-smi` associados à sessão (por exemplo: `pgrep -fa 'ffmpeg|nvidia-smi'; echo "PGREP=$?"` — esperado `PGREP=1` sem outros processos em execução, ou `ps -ef | grep -E 'ffmpeg|nvidia-smi'` confirmando ausência de processos residuais da sessão).
+
+**Observação:** o agente **não executou** este teste; os resultados serão relatados pelo operador e registrados como evidência fornecida pelo operador humano, aguardando aprovação humana para o encerramento formal de I3/I3.1.
+
+### Verificações desta consolidação (observado pelo agente)
+
+- `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -W error -p no:cacheprovider` → **372 aprovados, 0 reprovados, 0 ignorados, 2,35 s** (testes sintéticos preservados, sem acesso a hardware/sensores/vídeos).
+- `git diff --check` → saída 0; conferência de links locais e ausência de espaços finais em `docs/DEVELOPMENT_LOG.md`, `ROADMAP.md` e `AGENTS.md` sem apontamentos.
+- Conferência SHA-256 antes/depois e `git status --short --untracked-files=all` confirmaram alterações exclusivas em `docs/DEVELOPMENT_LOG.md`, `ROADMAP.md` e `AGENTS.md`, com **zero** modificações em código (`src/neuropilot_local/*.py`), testes (`tests/*.py`), outros documentos ou artefatos protegidos.
+- Nenhuma captura, consulta a hardware, leitura de `data/sessions/` ou `configs/local/`, instalação de dependências, commit ou início de I4 foi realizado.
+
 ## 2026-12-10 — Consolidação técnica de I3 e I3.1 (validação prática pendente)
 
 ### Parecer da auditoria independente e escopo (evidência fornecida pelo usuário)
