@@ -1,0 +1,77 @@
+# Ambientes virtuais locais
+/neuropilot/
+/.venv/
+/venv/
+/env/
+
+# Python e ferramentas de desenvolvimento
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+*.egg-info/
+/build/
+/dist/
+.ipynb_checkpoints/
+
+# Dados e artefatos locais (exemplos sintéticos devem usar outro caminho revisado)
+/data/
+/logs/
+/models/
+/checkpoints/
+/recordings/
+/captures/
+/sessions/
+/tests/output/
+/experiments/output/
+/experiments/outputs/
+/experiments/runs/
+/runs/
+/outputs/
+*.log
+
+# Gravações, inclusive fora dos diretórios previstos
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.webm
+*.wav
+*.flac
+
+# Credenciais e configuração privada; exemplos sanitizados são permitidos
+.env
+.env.*
+!.env.example
+!.env.sample
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+credentials
+credentials.*
+secrets/
+secrets.*
+*.secret
+/configs/local/
+/configs/*.local.*
+.aws/
+
+# Estado local de agentes e editores
+/.agents/
+/.codex/
+.idea/
+.vscode/
+.DS_Store
+*~
+*.swp

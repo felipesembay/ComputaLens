@@ -1,0 +1,19 @@
+{
+  "sessions_root": "../data/sessions",
+  "display": ":0",
+  "monitor": {
+    "name": "DP-2", "mss_index": 1,
+    "left": 1920, "top": 0, "width": 1920, "height": 1080
+  },
+  "region": {"left": 0, "top": 0, "width": 1920, "height": 1080},
+  "video": {
+    "fps": 60, "duration_seconds": 600,
+    "encoder": "h264_nvenc", "preset": "p4", "cq": 23
+  },
+  "resources": {"sample_interval_seconds": 1},
+  "storage": {
+    "video_budget_bytes": 4294967296,
+    "reserve_bytes": 5368709120,
+    "min_free_bytes": 13958643712
+  }
+}

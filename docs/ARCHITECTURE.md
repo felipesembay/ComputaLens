@@ -1,0 +1,86 @@
+# Arquitetura do MVP
+
+## Decisões aprovadas e propostas
+
+**Aprovado pelo usuário:** aplicação local modular para sessões manuais em simuladores esportivos civis; vídeo, catálogo, manifestos JSON versionados, reprodução, análise técnica, recursos, relatórios, CLI e dashboard. Usar FFmpeg e FFprobe; não adotar banco de dados ou serviços distribuídos na primeira versão. Entrada de controle e atuação ficam excluídas.
+
+**Proposto neste documento:** um processo Python de coordenação, subprocessos FFmpeg/FFprobe e armazenamento por sessão no sistema de arquivos. Sem abstração genérica de backend ou barramento de eventos. O dashboard será uma interface local consumindo os mesmos serviços da CLI; framework e eventual dependência ainda não foram escolhidos. Se usar HTTP, escutar somente em loopback, sem CDN, telemetria externa ou exposição automática na rede.
+
+## Componentes e limites propostos
+
+### Fundação I1 efetivamente implementada
+
+O pacote `src/neuropilot_local/` usa somente biblioteca padrão; executa por `PYTHONPATH=src ... -m neuropilot_local`, sem instalação. `config.py` valida JSON e resolve região/raiz; `manifest.py` cria e valida o contrato v1; `storage.py` persiste e cataloga; `cli.py` expõe quatro operações administrativas. `json_io.py`, `paths.py` e `errors.py` compartilham apenas parsing estrito, verificações de caminhos e erros. `__init__.py` define versão local 0.1.0. Python do ambiente existente foi confirmado como 3.12.3, e pytest como 9.2.0.
+
+O JSON de configuração é explícito, sem defaults silenciosos, com `display`, `monitor`, `region`, `video`, `resources`, `storage` e `sessions_root`. Região global é calculada e persistida; uma região global fornecida deve ser consistente. Caminhos relativos são ancorados no arquivo de configuração. Há um exemplo em `configs/i1.example.json`. Display, GPU, sensores, binários e capacidade livre não são consultados.
+
+Manifesto v1 implementado contém exatamente `schema_version`, `session_id` (UUID v4), `created_at` (UTC), `state` (`created`), `configuration` efetiva, `artifacts` (inicialmente vazio) e `versions`. Versões de aplicação e Python são obtidas localmente; FFmpeg, FFprobe e revisão Git ficam nulos porque não foram consultados, sem inferir ausência ou versão instalada. Campos de gravação e transições descritos abaixo continuam propostos para incrementos futuros; a evolução do contrato exigirá decisão explícita de compatibilidade.
+
+Criação reserva diretório UUID por `mkdir` exclusivo e não sobrescreve colisões. Manifesto usa temporário no mesmo diretório, flush/fsync do arquivo e `os.replace`; falhas limpam o temporário e preservam o manifesto anterior. Não há fsync do diretório, garantia de durabilidade em perda de energia, bloqueio entre escritores ou compare-and-swap. Uma falha inicial pode deixar diretório sem manifesto, sinalizado como inválido no catálogo, sem limpeza automática. A API de substituição é explícita e recusa substituir manifesto existente inválido ou de versão desconhecida; a CLI não expõe atualização.
+
+Raiz, diretórios, manifestos e referências rejeitam links simbólicos, inclusive pendentes, e referências de artefatos rejeitam caminhos absolutos/travessia. Referências são confinadas à própria sessão, limite mais restrito que a raiz. O manifesto deve corresponder ao diretório e à raiz autorizada. Essas verificações não eliminam corridas contra um processo hostil que troque caminhos entre validação e acesso; o MVP assume armazenamento local controlado pelo usuário, sem escritores concorrentes. Não há detecção de hard links externos ou suporte automático a relocação de catálogo.
+
+Catálogo determinístico por identificador, sem índice: entradas inválidas recebem diagnóstico e não impedem listar as válidas. Leitura não altera bytes/mtime nem migra esquema; o sistema de arquivos pode atualizar atime. CLI retorna JSON em stdout, erros em stderr; códigos 0 para sucesso, 1 para falha de operação e 2 para sintaxe inválida. Listagem com entradas inválidas retorna 0 com status por entrada. Apenas o subconjunto administrativo de Configuração, Session Storage e CLI está implementado; demais componentes permanecem propostos.
+
+### Mapa de componentes do MVP completo
+
+| Componente | Responsabilidade | Limite e verificação |
+| --- | --- | --- |
+| Configuração | Validar monitor, região, FPS, duração, encoder e caminhos | Resolver região global; rejeitar valores inválidos antes de gravar |
+| Video Recorder | Executar FFmpeg para capturar X11 e codificar vídeo | Gerenciar subprocesso e saída de diagnóstico limitada; sem comandos de controle |
+| Session Manager | Coordenar estados, parada, falhas e encerramento | Um responsável por finalizar; impedir duas gravações simultâneas no MVP |
+| Session Storage | Diretórios, manifesto e catálogo local reconstruível | JSON versionado; caminhos confinados à raiz; não sobrescrever sessões |
+| Resource Monitor | Amostrar CPU, GPU, RAM e armazenamento | Falta de sensor gera estado indisponível; não bloquear gravação |
+| Quality Analyzer | Inspecionar com FFprobe e verificar decodificação via FFmpeg | Separar metadados, erros de decode e métricas temporais; análise pesada após parada |
+| CLI | Expor configuração, ciclo de vida, catálogo e análise | Orquestrar serviços, sem duplicar regras |
+| Dashboard | Catálogo, reprodução, gráficos e relatório | Consulta local; sem streaming externo ou dependência obrigatória da gravação |
+| Utilitários | Tempo, serialização e erros realmente compartilhados | Não criar camada genérica antes de precisar |
+
+Estrutura futura proposta: manter `src/capture/` para gravação e adicionar módulos simples para configuração, sessões, armazenamento, recursos, qualidade, CLI e dashboard apenas no incremento correspondente. `neuropilot/` continua sendo o ambiente virtual. Não mover nem remover diretórios agora; `src/controller/` e `src/dataset/` não recebem funcionalidades do MVP.
+
+## Captura e configuração
+
+Proposta inicial: FFmpeg capturando X11 diretamente e codificando H.264 NVENC, 1920 × 1080, 60 FPS, preset p4/CQ 23 como ponto de partida derivado do benchmark do usuário. Confirmar disponibilidade e compatibilidade reais antes de gravar. Não passar frames completos por Python sem necessidade demonstrada; MSS pode auxiliar descoberta de monitores, sem pipeline duplicado de captura.
+
+Configuração proposta: raiz de sessões, display X11, monitor selecionado, região relativa ao monitor, FPS, duração solicitada, encoder/preset/CQ, intervalo de recursos e reserva de disco. Calcular origem global somando origem do monitor e deslocamento da região. Validar largura/altura positivas, região contida no monitor e restrições de dimensão do perfil de codificação. Registrar a configuração resolvida. Não assumir que MSS 1 é uma entrada FFmpeg nem que a disposição dos monitores é imutável.
+
+Dados fornecidos: DP-2/MSS 1 em (1920, 0), HDMI-0/MSS 2 em (0, 0), ambos 1920 × 1080. Proposta de exemplo inicial: monitor principal, região inteira, sem áudio. Áudio não foi solicitado; qualquer inclusão exigirá decisão posterior.
+
+Sem NVENC disponível, falhar com diagnóstico antes da captura. Fallback silencioso para CPU alteraria o experimento; eventual alternativa deve ser explicitamente configurada e registrada.
+
+## Sessão, armazenamento e catálogo
+
+Proposta de diretório: `data/sessions/<session_id>/` contendo `manifest.json`, vídeo, `resources.jsonl`, `quality.json`, `report.json` e diagnóstico local limitado. Os arquivos opcionais surgem somente nas fases correspondentes. Nenhum artefato real é criado nesta etapa.
+
+Manifesto v1 proposto:
+
+- `schema_version` inteiro, `session_id` único e estado persistido.
+- Criação/início/fim em UTC, duração solicitada e duração medida; medir intervalos com relógio monotônico. Não comparar valores monotônicos entre reinícios de processos.
+- Configuração solicitada e efetiva, região global, perfil de encoder e versão da aplicação.
+- Versões Python/FFmpeg/FFprobe e identificadores de configuração; registrar revisão Git quando existir e indicar ausência de commit quando necessário.
+- Referências relativas aos artefatos, tamanhos, resultado de validação e falhas estruturadas. SHA-256 do vídeo final proposto após gravação, sem disputar I/O durante captura.
+- Origem das evidências e status das métricas; indisponibilidade não pode ser representada como zero.
+
+Leitor de versão desconhecida deve recusar alteração e emitir diagnóstico, preservando o arquivo. Não criar migração automática no I1. Validar referências para impedir saída da raiz ou acesso por links simbólicos a arquivos externos. Escrita de JSON por temporário no mesmo diretório e substituição atômica, sem prometer resistência absoluta à perda de energia. Catálogo obtido pela leitura de manifestos, tolerando sessões inválidas e identificando-as; sem índice duplicado no MVP.
+
+## Ciclo de vida e recuperação
+
+Estados propostos: `created → recording → stopping → completed`; falhas resultam em `failed`, e interrupção sem finalização confirmada em `interrupted`. `completed` significa processo de gravação encerrado normalmente e vídeo finalizado com inspeção básica válida; aprovação técnica completa fica em campo separado (`pending`, `passed`, `failed`, `unavailable`). Parada manual antecipada pode completar uma sessão, mas não satisfaz a meta experimental de duração.
+
+Proposta de robustez: criar manifesto antes de iniciar; monitorar subprocesso; parada idempotente; solicitar finalização normal, aguardar prazo limitado e escalar encerramento se necessário. Preservar artefatos incompletos sem anunciá-los como válidos. Após reinício, sinalizar sessão sem encerramento como interrompida sem matar processos por PID antigo. Recuperação que altere manifesto deve ocorrer explicitamente, não como efeito de listar.
+
+Contêiner proposto para gravação: MKV local, seguido de remux para MP4 após parada validada para facilitar reprodução. Validar suporte do navegador ao H.264 escolhido. Remux cria cópia temporária e exige reserva adicional; preservar original até verificar o MP4 e registrar a política de remoção. Formato e retenção do intermediário ainda dependem de aprovação. Encerramento forçado não garante que vídeo seja recuperável.
+
+## Recursos, qualidade e relatórios
+
+Proposta de amostragem a cada 1 s: CPU agregada e árvore de processos do gravador/monitor, RSS da árvore, RAM total, GPU utilização/VRAM/encoder quando expostos, espaço livre e crescimento dos artefatos. Reutilizar bibliotecas existentes apenas após verificar o ambiente; consultar ferramenta NVIDIA já disponível se compatível, sem instalar nada. Separar métricas de toda a máquina das atribuíveis ao NeuroPilot; os valores globais incluem o simulador.
+
+Relatar fonte, unidade, timestamps, erros de coleta, contagem de amostras e cobertura. Calcular p50/p95/máximo com método documentado. Campos ausentes permanecem nulos com motivo. Não chamar um FPS nominal de FPS medido nem inferir ausência de perdas apenas porque o contêiner declara 60 FPS: analisar frames, PTS e progresso do gravador quando disponíveis. Frames duplicados inseridos para taxa constante podem ocultar perda de observações; registrar essa limitação. Conteúdo visual estático não prova congelamento.
+
+Análise completa de decodificação e checksum após a gravação. Relatório consolida configuração, métricas, integridade, limites de medição e resultado por critério, distinguindo aprovado, reprovado e inconclusivo. Reprodução e dashboard não modificam o vídeo de origem.
+
+## Privacidade e limites
+
+Sem transmissão, upload, análise externa ou instalação automática. Seleção explícita da região e início manual. Proposta de retenção inicial: nenhuma exclusão automática; usuário remove sessões explicitamente após revisão. Evitar títulos de janela, nomes de usuário e caminhos pessoais nos relatórios compartilháveis; artefatos completos permanecem privados. Não coletar entradas do controle, teclado ou mouse como dados de sessão; tratar Ctrl+C apenas como sinal de encerramento da CLI.
+
+O benchmark sintético e o reconhecimento do controle são evidências do usuário, não validações do agente. Restam validar captura real no sandbox/X11, concorrência com o simulador, capacidade de leitura de sensores e reprodução local. Não alterar permissões ou configurações do sistema para contornar falhas.
