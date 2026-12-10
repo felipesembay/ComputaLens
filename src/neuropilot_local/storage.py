@@ -16,13 +16,13 @@ from .paths import normalize_root, reject_symlinks, validate_directory_ancestors
 logger = logging.getLogger(__name__)
 
 
-def atomic_write_json(path: Path, value: dict[str, Any]) -> None:
+def atomic_write_json(path: Path, value: dict[str, Any], *, prefix: str = ".manifest-") -> None:
     """Keep the previous file intact if serialization, writing or replace fails."""
     payload = json.dumps(value, ensure_ascii=True, indent=2, allow_nan=False) + "\n"
     temporary: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=path.parent, prefix=".manifest-", suffix=".tmp", delete=False
+            mode="w", encoding="utf-8", dir=path.parent, prefix=prefix, suffix=".tmp", delete=False
         ) as stream:
             temporary = Path(stream.name)
             stream.write(payload)

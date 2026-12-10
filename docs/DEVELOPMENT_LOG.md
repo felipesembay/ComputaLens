@@ -1,5 +1,179 @@
 # Registro de desenvolvimento
 
+## 2026-12-10 — Encerramento técnico/formal de I4a e I4a.1
+
+### Parecer da reauditoria final independente e escopo autorizado
+
+A reauditoria independente final do **I4a / I4a.1** (relatório completo persistido em [I4A_FINAL_AUDIT.md](I4A_FINAL_AUDIT.md)) emitiu parecer **`APPROVED`**, confirmando:
+
+- **0 CRITICAL, 0 HIGH, 0 MEDIUM, 0 LOW bloqueadores**;
+- **8/8 achados originais** ([I4A_AUDIT.md](I4A_AUDIT.md)) integralmente resolvidos ([I4A_REVIEW_FIXES.md](I4A_REVIEW_FIXES.md));
+- **554 testes sintéticos aprovados** com `-W error`, zero falhas, zero ignorados: **372** anteriores ao I4a preservados + **182** específicos de qualidade (**67** I4a + **85** I4a.1 Claude Code + **30** I4a.1 rodada residual);
+- **Baseline `ee4ad5f` preservada** (gravador, monitoramento, manifestos, testes anteriores ao I4a e arquivos protegidos intactos; `git diff --check` e `git diff --check ee4ad5f` com saída `0`).
+
+**I4a e I4a.1 estão concluídos e encerrados tecnicamente.** Esta consolidação final abrange exclusivamente documentação (`docs/I4A_FINAL_AUDIT.md`, `AGENTS.md`, `README.md`, `ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/REQUIREMENTS.md` e este registro) e verificações finais da suíte/Git. Nenhuma alteração de código ou testes, acesso a `data/sessions/`, `configs/local/`, credenciais ou gravações privadas, instalação, commit, push ou início de I4b/I5/I6 foi realizado; o versionamento aguarda aprovação humana.
+
+### Regra institucional acrescentada em `AGENTS.md`
+
+Ficou registrada em [AGENTS.md](../AGENTS.md) a obrigatoriedade de **persistir integralmente os relatórios de auditoria independente no repositório** (ex.: `docs/<FASE>_AUDIT.md` e `docs/<FASE>_FINAL_AUDIT.md`) **antes** de encaminhar correções a outro agente implementador, evitando reconstrução de achados a partir apenas de títulos.
+
+### Validação sintética complementar pós-rodada residual (evidência fornecida pelo operador humano, não reproduzida pelo agente)
+
+Comando executado pelo operador na raiz do repositório: `PYTHONPATH=src neuropilot/bin/python scripts/i4a_synthetic_validation.py`.
+
+Resultado relatado: **`35/35` verificações efetivas aprovadas** e **`1` registro informativo não contabilizado (`INFO`)**, sobre vídeos sintéticos `testsrc2` gerados em CPU em diretório temporário isolado:
+
+| Cenário sintético | Resultado esperado | Resultado observado (fornecido pelo operador) |
+| --- | --- | --- |
+| `ok.mkv` (íntegro) | `integrity`/`completeness`/`conformance` `passed`; 600 quadros; 0 intervalos > 100 ms e 0 posições nominais vazias; repetição `passed`; origem preservada | `passed`/`passed`/`passed`; `600` quadros; pacotes/DTS ausentes `(600, 2)`; intervalos `16.0–17.0 ms` (`n=599`, `p50=17.0`, `mean=16.66611`, `stdev=0.471601`); repetição `passed`; SHA-256 preservado (`1fc93ff1164d8b1f`) |
+| `empty.mkv` | `integrity` e `completeness` `failed`; origem preservada | `integrity=failed`, `completeness=failed`, `conformance=inconclusive`; SHA-256 `e3b0c44298fc1c14` |
+| `truncated.mkv` | `integrity` e `completeness` `failed` | `File ended prematurely` (`count=1`, `sample` normalizada, `truncated=False`); déficit `6.001 s` frente a `10.0 s` declarados; SHA-256 `60df45455343e75d` |
+| `corrupted.mkv` | `integrity` `failed` mesmo com código de saída `0` | `(0, 401, 11)` (código `0`, `401` quadros, `11` mensagens); SHA-256 `aafe9f492fd04f04` |
+| `garbage.mkv` | `integrity` `failed` e decodificação não executada | `FFprobe não conseguiu ler o contêiner`; SHA-256 `4a833ec599c32771` |
+| Conformidade divergente (`ok.mkv`) | `codec`, `resolution` e `duration` `failed` | Os 3 itens `failed` (`\|declarada − esperada\| = 590.0 s`) |
+| `gap.mkv` | 1 intervalo > 100 ms, 12 posições nominais sem quadro, `integrity=passed` sem classificar descarte | `217.0 ms` (`ge_2_5T=1`), `12` posições nominais; `integrity=passed`, `completeness=passed`, `conformance=inconclusive`; SHA-256 `9e749272345e0059` |
+| `jitter.mkv` | Base `1/1000` preservada e jitter visível em ms | `('1/1000', 11.0, 22.0)`; SHA-256 `2f9cd0241e5d684b` |
+| `ok.ts` e `cut.ts` (`I4A-02`) | `completeness=inconclusive` em ambos (duração estimada); `cut.ts` com `integrity=failed` | `ok.ts`: `passed`/`inconclusive`/`inconclusive` (`fd14629b98ac2c9d`); `cut.ts`: `failed`/`inconclusive`/`inconclusive` (`2b45523aba31ddc9`) |
+| `FFREPORT` (`I4A-03`) | Nenhum arquivo de relatório criado | `[]` |
+| Timeout real (`I4A-03/04`) | `decode.status=timeout` e `integrity=inconclusive` | `status=timeout`, `returncode=None`, `elapsed_seconds=0.059`, `stderr_truncated=False`, `partial_messages=None` |
+| Origem por link (`I4A-05`) e `Expectations(fps=0)` (`I4A-06`) | Recusa explícita | `True` em ambos |
+| Limite de saída (`I4A-03`) | Encerramento por `SIGXFSZ` (`-25`) com `stdout <= 1 MiB` | `(-25, 0)` (`returncode=-25`, `len(stdout)=0`, confirmando também a proteção de `stdout` em sinal da rodada residual) |
+| Limite de memória (`I4A-03/04`) | Recusa sem veredito sobre o arquivo | `recusada: Versão de ffprobe não reconhecida ou não verificável.` |
+| Diretório de trabalho final | Apenas os 9 arquivos sintéticos criados no diretório temporário | `['corrupted.mkv', 'cut.ts', 'empty.mkv', 'gap.mkv', 'garbage.mkv', 'jitter.mkv', 'ok.mkv', 'ok.ts', 'truncated.mkv']` |
+| Registro informativo (`INFO`, não contabilizado) | Observação descritiva fora da contagem | `2.41 s` para 10 s de vídeo 1080p60 sintético em CPU (observação única; não mede desempenho nem vale para gravações reais) |
+
+### Histórico preservado, limitações e dívidas técnicas opcionais
+
+- Todo o histórico de implementação e auditorias anteriores (I4a inicial, I4a.1 Claude Code, I4a.1 rodada residual e incrementos I0–I3.1) permanece preservado abaixo e nos documentos `I4A_AUDIT.md`, `I4A_REVIEW_FIXES.md` e `I4A_FINAL_AUDIT.md`.
+- **Limitações mantidas:** análise de gravações reais pelo Quality Analyzer não foi executada pelo agente; `CA-01`, `CA-02`, `CA-03` e `CA-09` não são julgados no I4a (pertencem ao I4b, não autorizado); ocultação de erros H.264 não reportada pelo decodificador não é detectável; duração truncada gravada no próprio cabeçalho não é detectável por comparação de duração; formatos sem duração no cabeçalho (ex.: MPEG-TS) ficam `inconclusive` em completude; marcadores de falta de memória/carregamento dependem de texto/código do FFmpeg/loader; `RLIMIT_*` exige POSIX; ferramentas recebem caminho (não descritor).
+- **Dívidas técnicas opcionais preservadas sem implementação:** passagem de descritor (`/proc/self/fd` ou `pipe:`) às ferramentas; streaming de `packets` e `framemd5`; ampliação futura de `HEADER_DURATION_FORMATS`; consolidação global das barreiras sintéticas em `tests/conftest.py` e isolamento local de `os.replace` no teste antigo de `test_quality.py`; releitura do manifesto sob lock e nota explícita para vídeo de 1 quadro.
+
+### Verificações desta consolidação (observado pelo agente)
+
+- `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -W error -p no:cacheprovider` → **554 aprovados, 0 reprovados, 0 ignorados** (3,02 s; 372 pré-I4a + 182 específicos de qualidade; zero avisos).
+- `git diff --check` e `git diff --check ee4ad5f` → saída `0`.
+- Conferência de links locais e ausência de espaços finais nos nove documentos Markdown (`AGENTS.md`, `README.md`, `ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/REQUIREMENTS.md`, `docs/DEVELOPMENT_LOG.md`, `docs/I4A_AUDIT.md`, `docs/I4A_REVIEW_FIXES.md`, `docs/I4A_FINAL_AUDIT.md`) → `ALL_9_DOCS_OK`.
+- Conferência SHA-256 antes/depois (35 arquivos: `src/neuropilot_local/*.py`, `tests/*.py`, `scripts/i4a_synthetic_validation.py`, relatórios anteriores e arquivos protegidos) → `SHA256_PROTECTED_OK` (zero alterações em código-fonte ou testes nesta consolidação).
+- Nenhum acesso a `data/sessions/`, `configs/local/`, credenciais ou gravações privadas; nenhuma captura, consulta a hardware/sensores, instalação, commit, push ou início de I4b/I5/I6.
+
+## 2026-12-10 — I4a.1 (rodada residual): correções frente ao relatório completo da auditoria (aguarda reauditoria e aprovação humana)
+
+### Autorização, diagnóstico e separação de proveniência
+
+Como a rodada inicial do I4a.1 (Claude Code, 439 → 524 testes, +85 regressões) foi implementada sem acesso ao relatório completo da auditoria, o usuário autorizou uma rodada pontual de correções residuais pelo **Antigravity**, preservando integralmente as correções já adequadas do Claude Code e salvando o relatório completo da auditoria original em [I4A_AUDIT.md](I4A_AUDIT.md).
+
+O diagnóstico completo item a item em [I4A_REVIEW_FIXES.md](I4A_REVIEW_FIXES.md) classificou `I4A-01` como **`RESOLVED`** (não refeito) e `I4A-02` a `I4A-08` como **`PARTIALLY RESOLVED`** devido a lacunas específicas do relatório original que não eram dedutíveis apenas pelos títulos.
+
+### Ciclo RED → GREEN → REFACTOR (observado pelo agente)
+
+Comando: `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -W error -p no:cacheprovider`.
+
+- **Baseline (pós-Claude Code):** **524 aprovados**, 0 reprovados, 0 ignorados (3,24 s).
+- **RED (30 regressões novas ao final de `tests/test_quality_hardening.py` antes de alterar código/docs):** **23 reprovados, 531 aprovados** (os 524 anteriores preservados + 7 guardas em caminhos de erro antes sem cobertura).
+- **GREEN (correções residuais em `quality.py`, `cli.py`, `docs/REQUIREMENTS.md` e barreiras em `test_quality.py`/`test_quality_hardening.py`):** **554 aprovados**, 0 reprovados, 0 ignorados (3,17 s).
+- **REFACTOR (guarda contra `OverflowError` em `_fraction` e reconciliação documental):** verificação final executada abaixo com `-W error`.
+
+### Resumo das correções residuais
+
+- **`I4A-02`:** `_completeness()` mede a cobertura exata `(last.pts + last.duration - first.pts) * time_base` em `Fraction`, reprovando início tardio (`first_pts > tolerance` com déficit) e anotando offset não nulo quando a duração é coberta.
+- **`I4A-03`:** `QualityDeps.decode_timeout_max` (padrão `3600.0` s) impõe teto absoluto independente dos metadados do arquivo e de `decode_timeout_factor`, registrado em `execution.limits.decode_timeout_max_seconds`; `limited_run()` retorna `stdout=b""` se o filho morre por sinal (`returncode < 0`) e limita a leitura a `output_bytes`.
+- **`I4A-04`:** consulta de pacotes omitida quando `video_streams == 0`; `_packets()` registra `status`/`returncode`; `_integrity()` e `tool_failures()` refletem falhas/timeouts/erros de parsing de pacotes (preservando `quality.json` válido em `--replace`).
+- **`I4A-05`:** `_source_identity()` inclui `st_ctime_ns`; `analyze_session()` reexecuta `reject_symlinks(target)` e checagem de arquivo regular imediatamente antes de `atomic_write_json`.
+- **`I4A-06`:** `_path_names()` inclui `str(path.absolute())`; `compare_previous()` classifica divergência de `expectations` ou `context` como `inconclusive`.
+- **`I4A-07`:** `cli.py` diferencia mensagem de `KeyboardInterrupt` para `analyze`; `docs/REQUIREMENTS.md` reconciliado nas linhas 7, 54 (`RES-10`) e 64.
+- **`I4A-08`:** barreiras de `tests/test_quality.py` e `tests/test_quality_hardening.py` stubam `mss.exception` e bloqueiam `shutil.disk_usage`; 30 regressões adicionais cobrem os itens residuais e lacunas anteriores.
+
+### Verificações desta rodada (observado pelo agente)
+
+- `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -W error -p no:cacheprovider` → **554 aprovados, 0 reprovados, 0 ignorados** (3,17 s no GREEN; 3,29 s após REFACTOR/docs).
+- `git diff --check` e `git diff --check ee4ad5f` → saída `0`; conferência de links locais e ausência de espaços finais nos oito documentos Markdown e nos arquivos Python de I4a/I4a.1 sem apontamentos.
+- Conferência SHA-256 antes/depois (26 arquivos protegidos) e `git diff --exit-code ee4ad5f` confirmaram preservação integral do gravador, monitoramento, manifestos, testes anteriores ao I4a, `tests/output/test_nvenc.mp4` (`25.328.802` bytes) e diretórios vazios `src/controller/` e `src/dataset/`.
+- Nenhum acesso a `data/sessions/`, `configs/local/`, credenciais ou gravações privadas; nenhuma captura, consulta a hardware/sensores, instalação de dependências, commit, push ou início de I4b/I5/I6.
+
+## 2026-12-10 — I4a.1: hardening do Quality Analyzer (aguarda reauditoria independente e aprovação humana)
+
+### Autorização e escopo (fornecidos pelo usuário)
+
+Auditoria independente do I4a: `APPROVED WITH MINOR CHANGES` (0 CRITICAL, 0 HIGH, 3 MEDIUM, 5 LOW). Autorizada rodada pontual de hardening exclusivamente no módulo genérico de verificação de integridade técnica de vídeo, para os achados `I4A-01` a `I4A-08`, com regressões executadas **antes** das correções, contratos obrigatórios (ausência de evidência inconclusiva; falha de ferramenta nunca aprova; subprocessos com limites efetivos; origem e manifesto imutáveis; reanálise com falha não destrói relatório válido; erro de segurança não mascarado como concorrência; resultado determinístico separado da execução) e validação somente com vídeos sintéticos gerados em CPU em diretórios temporários. Base: `ee4ad5f` + I4a não versionado (0.4.0, 439 testes). Não autorizados: `data/sessions/`, `configs/local/`, gravações privadas, capturas, simuladores, sensores, dispositivos, alterações no gravador/monitoramento, instalação, sudo, commits, pull/push e I4b. O relatório detalhado da auditoria não estava no repositório; os achados foram reconstruídos a partir dos títulos fornecidos e de evidências reproduzidas pelo agente, conforme [I4A_REVIEW_FIXES.md](I4A_REVIEW_FIXES.md).
+
+### Ciclo (observado pelo agente)
+
+- **Evidência prévia com ferramentas reais (vídeos sintéticos):** MPEG-TS cortado com completude `passed` (duração estimada); `FFREPORT` criando `ffreport-ffmpeg.log` e `ffreport-ffprobe.log`; `sha256_file(chunk_bytes=0)` igual ao SHA-256 vazio; `Expectations(fps=0)` → `ZeroDivisionError`; tolerância `NaN` → `ValueError`.
+- **RED:** `tests/test_quality_hardening.py` com 82 casos → **78 reprovados, 4 aprovados** (guardas de não regressão); 439 anteriores intactos. Na validação real, um limite de memória baixo fez o FFmpeg terminar com código 127 por falha do carregador; 3 regressões adicionais → **3 reprovados** antes da correção.
+- **GREEN:** **524 aprovados** (439 + 85).
+- **REFACTOR:** validação do relatório anterior sem duplicação (`_well_formed`/`_valid_previous`) e linhas longas → **524 aprovados**.
+- Distribuição das regressões (RED/total): I4A-01 10/10, I4A-02 5/5, I4A-03 7/7, I4A-04 11/13, I4A-05 5/6, I4A-06 35/35, I4A-07 6/6, I4A-08 2/3.
+
+### Validação sintética real (fora da suíte)
+
+`PYTHONPATH=src neuropilot/bin/python scripts/i4a_synthetic_validation.py`: **35/35 verificações efetivas** e 1 registro informativo não contabilizado (uma análise de 10 s de vídeo 1080p60 sintético levou cerca de 2,5 s; observação única, não medição de desempenho). Inclui TS íntegro/truncado com completude `inconclusive`, `FFREPORT` sem arquivos criados, timeout real `inconclusive`, origem por link recusada, parâmetro inválido recusado, limite de saída com `SIGXFSZ` (código −25, saída de 1.048.576 bytes) e limite de memória que recusa a análise sem veredito. Todas as análises reais usaram o executor limitado padrão.
+
+### Arquivos
+
+- Criados: `tests/test_quality_hardening.py` (85 casos), `docs/I4A_REVIEW_FIXES.md`.
+- Modificados: `src/neuropilot_local/quality.py`, `src/neuropilot_local/cli.py` (ajuda de `analyze`), `scripts/i4a_synthetic_validation.py`, `tests/test_quality.py` (somente a barreira de psutil reforçada; nenhuma expectativa alterada), `AGENTS.md`, `README.md`, `ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/REQUIREMENTS.md` e este registro.
+- Não modificados: gravador, monitoramento, manifestos, `storage.py` (desde o I4a), testes anteriores ao I4a e arquivos protegidos.
+
+### Limitações
+
+Ver [I4A_REVIEW_FIXES.md](I4A_REVIEW_FIXES.md). Em resumo: classificação de falta de memória/carregamento por marcadores textuais; código positivo do FFprobe tratado como recusa do arquivo; ferramentas recebem o caminho, não o descritor; quadros mantidos em memória; formatos sem duração de cabeçalho ficam com completude `inconclusive`; nenhuma gravação real analisada pelo agente; I4b, I5 e I6 não autorizados.
+
+## 2026-12-10 — I4a: Quality Analyzer (aguarda auditoria independente e aprovação humana)
+
+### Autorização e escopo (fornecidos pelo usuário)
+
+Planejamento do I4 aprovado com as decisões D1–D7: divisão em I4a/I4b, análise por comando próprio (`analyze`), `--replace` explícito, sessões `failed`/`interrupted` aceitas, código 0 quando a análise é gravada, relatório JSON/Markdown no I4b e validação fora da suíte com vídeos sintéticos. Autorizado **exclusivamente o I4a** como módulo genérico de verificação de integridade técnica de arquivos de vídeo, com oito correções conceituais obrigatórias (separar integridade, completude, conformidade e reprodutibilidade; SHA-256 não prova integridade; pacotes ≠ quadros; ordem de decodificação ≠ ordem de apresentação; resultados determinísticos separados da execução; ausência nunca vira zero ou aprovação; sem classificar quadros como descartados/duplicados; nenhum critério experimental declarado validado fora do protocolo). Baseline: `ee4ad5f` = `origin/main`, árvore limpa, 372 testes. Não autorizados: alterar o gravador ou manifestos, acessar `data/sessions/` ou `configs/local/`, gravações privadas, capturas, dispositivos, instalação, I4b/I5/I6, commit e push.
+
+### Observações de comportamento das ferramentas (observado pelo agente, vídeos sintéticos em CPU)
+
+Antes do desenho, FFmpeg/FFprobe 6.1.1 foram exercitados em vídeos `testsrc2` gerados em diretório temporário do scratchpad:
+
+- `-f framemd5` sem opções quantiza os timestamps à taxa nominal (`#tb 0: 1/60`); com `-fps_mode passthrough -enc_time_base:v demux` a base do demuxer (1/1000 no MKV) é preservada.
+- Arquivo truncado (primeiros bytes de um MKV de 3 s): FFprobe declara a duração completa, FFmpeg termina com **código 0**, imprime `File ended prematurely` e entrega 83/180 quadros.
+- Arquivo com bytes corrompidos no meio: FFmpeg termina com **código 0**, entrega 180/180 quadros por ocultação de erros e imprime 51 mensagens. Conclusão: o código de saída não basta; mensagens e completude são verificadas separadamente.
+- Matroska não armazena DTS (`N/A` nos pacotes); mensagens trazem nome do arquivo e endereços de memória variáveis, normalizados no relatório.
+
+### Ciclo RED → GREEN → REFACTOR (observado pelo agente)
+
+Comando: `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -W error -p no:cacheprovider`.
+
+- **Baseline:** 372 aprovados.
+- **RED:** `tests/test_quality.py` escrito antes do módulo → erro de coleta (`neuropilot_local.quality` inexistente); 372 anteriores intactos. Com o núcleo escrito e a CLI ainda ausente: 2 reprovados (`analyze` inexistente), 437 aprovados. Um defeito do próprio teste (fake de processo sem `stderr`) foi corrigido no teste. Como o núcleo foi escrito antes da primeira execução dos testes, a capacidade dos testes de detectar defeitos foi comprovada por **8 mutações temporárias** do núcleo, todas detectadas (1 a 5 reprovações cada; arquivo restaurado e conferido com `cmp`): ignorar mensagens do decodificador, aceitar retrocesso de PTS, remover a checagem de cobertura, tratar timeout como aprovado, igualar pacotes a quadros, tratar ausência de expectativa como aprovada, não normalizar endereços e ignorar alteração da origem.
+- **GREEN:** CLI `analyze` e versão 0.4.0 → **439 aprovados**.
+- **REFACTOR:** lock via `ExitStack` com mensagem própria, nova verificação de `quality.json` existente sob o lock, prefixo `.quality-` no temporário (`atomic_write_json` ganhou parâmetro `prefix` com padrão inalterado), ramos duplicados removidos → **439 aprovados**.
+
+### Validação sintética com ferramentas reais (observado pelo agente; fora da suíte)
+
+`PYTHONPATH=src neuropilot/bin/python scripts/i4a_synthetic_validation.py` gera vídeos `testsrc2` 1920 × 1080, 60 FPS, 10 s, libx264 em CPU, em diretório temporário removido ao final, e deriva cópias vazia, truncada (40% dos bytes), corrompida (bytes invertidos entre 40% e 60%), ilegível, com lacuna de 12 quadros e com jitter de 5 ms. Resultado: **25/25 verificações aprovadas** em 22 s:
+
+| Caso | Integridade | Completude | Observação |
+| --- | --- | --- | --- |
+| Íntegro | passed | passed | 600 quadros e 600 pacotes; conformidade passed; nenhum intervalo > 100 ms |
+| Repetição do íntegro | — | — | mesmo digest; reprodutibilidade passed |
+| Vazio | failed | failed | ferramentas de mídia não executadas |
+| Truncado | failed | failed | `File ended prematurely`; apresentação termina 6,001 s antes dos 10 s declarados |
+| Corrompido | failed | — | código 0, 401 quadros, 11 mensagens do decodificador |
+| Ilegível | failed | inconclusive | FFprobe não lê o contêiner; decodificação não executada |
+| Expectativa divergente | — | — | conformidade failed em codec, resolução e duração |
+| Lacuna de 12 quadros | passed | passed | 1 intervalo de 217 ms; 12 posições nominais sem quadro; não classificado como descarte |
+| Jitter de 5 ms | — | — | base 1/1000 preservada; intervalos de 11 a 22 ms |
+
+Em todos os casos o SHA-256 da origem é idêntico antes e depois, e nenhum arquivo extra é criado. A análise do vídeo íntegro de 10 s levou 2,44 s (cerca de 4,1× o tempo real com `-threads 1`); a extrapolação para 600 s (cerca de 2,5 min) é estimativa, não medição.
+
+### Arquivos
+
+- Criados: `src/neuropilot_local/quality.py`, `tests/test_quality.py` (67 casos), `scripts/i4a_synthetic_validation.py` (integração local fora da suíte).
+- Modificados: `src/neuropilot_local/cli.py` (comando `analyze`), `src/neuropilot_local/storage.py` (parâmetro `prefix` opcional em `atomic_write_json`), `src/neuropilot_local/__init__.py` (0.4.0), `AGENTS.md`, `README.md`, `ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/REQUIREMENTS.md` e este registro.
+- Não modificados: gravador (`recorder.py`, `session.py`), `manifest.py`, `resources.py`, testes anteriores e arquivos protegidos.
+
+### Limitações
+
+- Ocultação de erros do H.264: dano que o decodificador não reporta não é detectável por esta análise; integridade `passed` significa ausência de evidência de erro, não prova de conteúdo visual correto.
+- Lacunas de timestamps e quadros idênticos são descritos sem atribuir causa. O `x11grab` atual não registra contadores de descarte em `ffmpeg.log` (nível `error`).
+- A completude compara com a duração declarada pelo contêiner; se o próprio contêiner declarar uma duração truncada, a falta não é detectável por esse critério.
+- A análise das gravações reais (30 s, 60 s e `Ctrl+C`) não foi feita pelo agente e depende do operador. CA-01/CA-02/CA-03/CA-09 não foram julgados (I4b). O desempenho foi observado apenas em vídeo sintético.
+- Versões de FFmpeg diferentes podem produzir mensagens ou digests diferentes; nesse caso a reprodutibilidade é `inconclusive`, não `failed`.
+
 ## 2026-12-10 — Encerramento formal de I3 e I3.1
 
 ### Decisão e autorização (fornecidas pelo usuário)

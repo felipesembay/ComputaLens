@@ -9,6 +9,7 @@ from typing import Any
 
 from .config import load_config, validate_config
 from .errors import NeuroPilotError
+from .quality import QUALITY_FILE, QualityDeps, analyze_session
 from .recorder import display_divergence, validate_capture_config
 from .resources import MonitoringDeps
 from .session import SessionManager
@@ -37,6 +38,14 @@ def build_parser() -> argparse.ArgumentParser:
     record.add_argument("--confirm-capture", action="store_true", required=True,
                         help="Confirmar que a região configurada pode ser gravada.")
     record.add_argument("--duration", type=float, help="Duração em segundos para esta gravação.")
+    analyze = commands.add_parser(
+        "analyze", help="Analisar offline a integridade técnica do vídeo de uma sessão.",
+        description=f"Analisa o vídeo sem modificá-lo e grava {QUALITY_FILE} na pasta da sessão. "
+                    f"Códigos de saída: 0 quando {QUALITY_FILE} é gravado, qualquer que seja o veredito; "
+                    "1 em erro ou recusa; 2 em sintaxe inválida.")
+    analyze.add_argument("--root", required=True)
+    analyze.add_argument("session_id")
+    analyze.add_argument("--replace", action="store_true", help=f"Refazer a análise e substituir {QUALITY_FILE}.")
     return parser
 
 
@@ -88,6 +97,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 result = config.to_dict()
             else:
                 result = SessionStorage(config.sessions_root).create(config)
+        elif args.command == "analyze":
+            report = analyze_session(args.root, args.session_id, replace=args.replace, deps=QualityDeps())
+            result = {"session_id": args.session_id, "quality_file": QUALITY_FILE,
+                      "analysis_digest": report["analysis_digest"],
+                      "checks": {name: check["status"] for name, check in report["analysis"]["checks"].items()},
+                      "reproducibility": report["reproducibility"]["status"]}
         else:
             storage = SessionStorage(args.root)
             result = storage.catalog() if args.command == "list" else storage.read(args.session_id)
@@ -97,8 +112,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Erro: {exc}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
-        print("Operação cancelada antes do início da captura; se houver registro created, confira o catálogo.",
-              file=sys.stderr)
+        if args.command == "record":
+            print("Operação cancelada antes do início da captura; se houver registro created, confira o catálogo.",
+                  file=sys.stderr)
+        elif args.command == "analyze":
+            print("Análise cancelada pelo operador; nenhum relatório parcial foi gravado.", file=sys.stderr)
+        else:
+            print("Operação cancelada pelo operador.", file=sys.stderr)
         return 130
 
 
