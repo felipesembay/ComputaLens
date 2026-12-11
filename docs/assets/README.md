@@ -24,4 +24,4 @@ Use an empty catalog or synthetic administrative fixtures for these views. Captu
 | `resources.png` | `/resources/{synthetic-session-id}` | 1366 × 900 |
 | `about.png` | `/about` | 1366 × 900 |
 
-Place any future documentation-only brand variants in `docs/assets/brand/` and standalone exports in `docs/assets/diagrams/` when needed. The current source assets stay in their existing locations.
+Both language editions use local [version](brand/version.svg), [audit](brand/audit.svg), and [audited baseline](brand/baseline.svg) badges. Standalone diagram exports can go in `docs/assets/diagrams/` when needed.

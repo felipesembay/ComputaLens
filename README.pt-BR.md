@@ -3,116 +3,34 @@
   <img src="frontend/public/assets/favicon.svg" width="64" height="64" alt="Ícone de radar do NeuroPilot">
   <h1>NeuroPilot</h1>
   <p><strong>Local Observability Studio</strong></p>
-  <p>Grave sessões manuais em simuladores, monitore o uso de recursos e revise evidências técnicas na sua máquina.</p>
+  <p>Grave, verifique e revise sessões manuais em simuladores na sua máquina.</p>
   <p>
-    <code>Versão 0.6.0</code>
-    <code>Operação local</code>
-    <a href="docs/I5B_AUDIT.md"><code>Auditoria independente aprovada</code></a>
-    <a href="#qualidade-e-testes"><code>Baseline auditada de 1.562 testes</code></a>
+    <img src="docs/assets/brand/version.svg" alt="Versão vigente: 0.6.0">
+    <a href="docs/I5B_AUDIT.md"><img src="docs/assets/brand/audit.svg" alt="Auditoria independente do I5b aprovada"></a>
+    <a href="#qualidade-e-testes"><img src="docs/assets/brand/baseline.svg" alt="Baseline auditada 0.5.0: 1.562 testes aprovados"></a>
   </p>
-  <p><a href="#início-rápido">Início rápido</a> · <a href="#arquitetura">Arquitetura</a> · <a href="#documentação">Documentação</a> · <a href="#direção-futura">Direção futura</a></p>
+  <p><a href="#início-rápido">Início rápido</a> · <a href="#arquitetura">Arquitetura</a> · <a href="#capturas-de-tela">Capturas de tela</a> · <a href="#documentação">Documentação</a> · <a href="#direção-futura">Direção futura</a></p>
   <img src="docs/assets/screenshots/catalog-dark.png" width="1000" alt="Dashboard do NeuroPilot em tema escuro, com filtros, catálogo paginado e links de integridade e recursos para sessões sintéticas">
   <p><sub>Tema escuro · catálogo administrativo com dados sintéticos da versão auditada 0.5.0.</sub></p>
 </div>
 
-## Visão geral
+## Da gravação às evidências
 
-Um vídeo registra o que apareceu na tela. Para entender uma sessão, também é preciso saber como ela terminou, se o arquivo pode ser decodificado e como a máquina se comportou durante a gravação. O NeuroPilot reúne esses registros para que você possa inspecionar a sessão e rastrear as evidências do relatório.
+O NeuroPilot reúne vídeo, telemetria e relatórios técnicos de sessões manuais em simuladores esportivos civis. Os dados ficam na máquina, e o dashboard oferece uma visualização somente leitura em loopback.
 
-A aplicação atende sessões manuais em simuladores esportivos civis. Ela armazena manifestos versionados e artefatos localmente e oferece uma interface somente leitura para consultá-los.
-
-## Principais funcionalidades
-
-| Recurso | O que você pode fazer |
+| Etapa | O que você pode fazer |
 | --- | --- |
-| Gerenciamento de sessões | Criar registros administrativos, gravar uma região X11 explicitamente confirmada e consultar sessões por estado, situação do relatório ou identificador. |
-| Monitoramento de recursos | Inspecionar amostras de CPU, RAM, GPU e armazenamento, inclusive amostras ausentes e decisões da proteção de armazenamento. |
-| Integridade técnica de arquivos | Analisar vídeos salvos offline para verificar contêiner, fluxos, decodificação e completude. Ausência de evidência gera um resultado inconclusivo. |
-| Relatórios offline | Consolidar evidências do manifesto, da análise de qualidade e dos recursos em JSON canônico e Markdown derivado. |
-| Dashboard local | Consultar o catálogo, detalhes da sessão, integridade, recursos e disponibilidade de reprodução em uma interface web somente leitura. |
-| Segurança e privacidade | Servir o dashboard em loopback, com requisições de mesma origem, política de segurança de conteúdo restritiva e um diretório público de build indicado explicitamente. |
-| Reprodutibilidade | Rastrear achados técnicos por meio de manifestos versionados, configurações registradas, checksums dos artefatos e dados sintéticos de regressão. |
-| Revisão independente | Consultar as evidências da auditoria do I5b e as limitações aceitas. [Relatório de auditoria](docs/I5B_AUDIT.md) |
-
-## Capturas de tela
-
-<div align="center">
-  <img src="docs/assets/screenshots/catalog-light.png" width="690" alt="Catálogo de sessões em tema claro com filtros e registros sintéticos">
-  <img src="docs/assets/screenshots/mobile-navigation.png" width="170" alt="Dashboard móvel em tema escuro com o menu de navegação aberto e Sessões selecionado">
-</div>
-
-As capturas de desktop e celular vêm da mesma execução sintética do Playwright que a imagem principal. As capturas de Visão geral, Integridade, Recursos e Sobre estão listadas no [inventário de imagens](docs/assets/README.md).
-
-## Arquitetura
-
-```mermaid
-flowchart LR
-    CLI["CLI em Python"] --> Capture["Gravação e amostragem de recursos"]
-    CLI --> Analyze["Verificações de integridade offline"]
-    CLI --> Reports["Gerador de relatórios"]
-    Capture --> Files[("Pastas locais das sessões")]
-    Analyze -->|Lê vídeo e grava evidências de qualidade| Files
-    Reports -->|Lê evidências e grava relatórios| Files
-    Files -->|Dados das sessões em modo somente leitura| API["FastAPI em loopback"]
-    Build["Frontend compilado"] -->|Diretório estático explícito| API
-    API -->|Interface e API na mesma origem| UI["Dashboard no navegador"]
-```
-
-A CLI grava e processa os artefatos das sessões. O dashboard consulta esses artefatos pelo mesmo servidor local que entrega a interface compilada. A [referência de arquitetura](docs/ARCHITECTURE.md) detalha os contratos de armazenamento, o roteamento e os limites de segurança.
-
-### Tecnologias
-
-| Camada | Tecnologias |
-| --- | --- |
-| Backend | Python 3.12, FastAPI, Pydantic v2, Uvicorn |
-| Frontend | React, TypeScript, Vite, Tailwind CSS |
-| Armazenamento | Diretórios locais, JSON e JSONL versionados, Markdown e mídia MKV |
-| Observabilidade | FFmpeg e FFprobe, psutil e telemetria NVIDIA via `nvidia-smi`, quando disponível |
-| Testes | pytest, Vitest, React Testing Library, axe-core, Playwright |
-| Segurança | Bind em loopback, métodos `GET` e `HEAD` somente leitura, verificações de origem, CSP e `Cache-Control: no-store` |
-
-## Metodologia de engenharia
-
-O projeto adota um fluxo de *Harness Engineering*. O desenvolvedor define o que cada incremento pode alterar, e cada checkpoint registra os testes, as evidências e a revisão necessários para aprová-lo.
-
-```mermaid
-flowchart LR
-    A["Autorização humana"] --> B["Arquitetura"]
-    B --> C["Implementação"]
-    C --> D["Testes"]
-    D --> E["Auditoria independente"]
-    E --> F["Aprovação humana"]
-```
-
-O ChatGPT apoia a definição de requisitos e o planejamento arquitetural. Claude Code e Codex assumem tarefas delimitadas de implementação, testes ou documentação. O Gemini já atuou como revisor independente. Os papéis variam por incremento, e a auditoria é atribuída separadamente da implementação. O desenvolvedor responde pela autorização, validação no ambiente nativo e aprovação. O [registro de desenvolvimento](docs/DEVELOPMENT_LOG.md) reúne as atribuições e evidências.
-
-## Qualidade e testes
-
-A auditoria independente do I5b emitiu parecer **APPROVED** para a **baseline 0.5.0**, anterior à atualização pontual para 0.6.0.
-
-| Suíte | Aprovações | Evidência |
-| --- | ---: | --- |
-| Python | 1.037 | Reproduzidos pelo auditor |
-| Frontend | 480 | Reproduzidos pelo auditor |
-| Classificador do bundle | 13 | Reproduzidos pelo auditor |
-| Playwright | 32 | Executados pelo operador no Chrome e inspecionados pelo auditor |
-| **Total** | **1.562** | **1.530** reproduzidos diretamente e **32** inspecionados a partir da execução nativa |
-
-A auditoria registrou **0 achados críticos, 0 altos, 0 médios, 3 baixos e 2 informativos**. O auditor não pôde reproduzir o Playwright no sandbox porque o executável do Chrome estava indisponível. [Auditoria independente e escopo](docs/I5B_AUDIT.md)
+| **Gravar** | Capture uma região X11 confirmada e acompanhe CPU, RAM, GPU e armazenamento. |
+| **Verificar** | Confira a integridade e a completude do vídeo offline e consolide as evidências em relatórios JSON e Markdown. |
+| **Consultar** | Filtre sessões, inspecione resultados de recursos e integridade e confira a disponibilidade de mídia pelo navegador. |
 
 ## Início rápido
 
-Abra o dashboard somente leitura com um catálogo vazio. Este procedimento dispensa ferramentas de gravação e GPU.
+Python **3.12.3** com `venv`, Node.js **22.18.0**, npm **10.9.3** e um navegador local. O dashboard funciona com um catálogo vazio e dispensa ferramentas de gravação e GPU.
 
-### Pré-requisitos
-
-- Python **3.12.3** com `venv` disponível.
-- Node.js **22.18.0** e npm **10.9.3** para compilar o frontend.
-- Um navegador local. Com as dependências instaladas e o frontend já compilado, pule a instalação e a compilação.
+Execute os comandos na raiz do repositório. Pule a criação do ambiente se `neuropilot/` já existir. Se as dependências e o build estiverem disponíveis, vá direto para **Execução**.
 
 ### Instalação
-
-Execute os comandos a partir da raiz do repositório. Se `neuropilot/` já contiver o ambiente virtual do projeto, pule a primeira linha. A instalação do frontend usa o lockfile e desabilita scripts de instalação e downloads de navegadores.
 
 ```bash
 python3.12 -m venv neuropilot
@@ -138,13 +56,58 @@ PYTHONPATH=src neuropilot/bin/python -m neuropilot_local dashboard \
   --static-dir frontend/dist
 ```
 
-Acesse **<http://127.0.0.1:8765>** e selecione **Sessões**. O catálogo começa vazio. Use **Ctrl+C** para encerrar o servidor. Mantenha `--static-dir` separado da raiz de sessões e restrito aos arquivos públicos do build, sem dados privados ou vínculos com eles.
+Acesse **<http://127.0.0.1:8765>** e selecione **Sessões**. Encerre com **Ctrl+C**. Mantenha `--static-dir` separado da raiz de sessões e restrito aos arquivos públicos do build, sem dados privados ou vínculos com eles.
 
-A CLI também oferece `validate-config`, `create`, `list`, `show`, `record`, `analyze` e `report`. Execute `PYTHONPATH=src neuropilot/bin/python -m neuropilot_local --help` para consultar a descrição dos comandos.
+Para consultar os outros comandos da CLI, execute `PYTHONPATH=src neuropilot/bin/python -m neuropilot_local --help`.
+
+## Capturas de tela
+
+<div align="center">
+  <img src="docs/assets/screenshots/catalog-light.png" width="690" alt="Catálogo de sessões em tema claro com filtros e registros sintéticos">
+  <img src="docs/assets/screenshots/mobile-navigation.png" width="170" alt="Dashboard móvel em tema escuro com o menu de navegação aberto e Sessões selecionado">
+</div>
+
+Catálogo em tema claro e navegação responsiva, capturados na mesma execução sintética do Playwright que a imagem principal. [Inventário de capturas](docs/assets/README.md)
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    CLI["CLI em Python"] --> Capture["Gravação e amostragem de recursos"]
+    CLI --> Analyze["Verificações de integridade offline"]
+    CLI --> Reports["Gerador de relatórios"]
+    Capture --> Files[("Pastas locais das sessões")]
+    Analyze -->|Lê vídeo e grava evidências de qualidade| Files
+    Reports -->|Lê evidências e grava relatórios| Files
+    Files -->|Dados das sessões em modo somente leitura| API["FastAPI em loopback"]
+    Build["Frontend compilado"] -->|Diretório estático explícito| API
+    API -->|Interface e API na mesma origem| UI["Dashboard no navegador"]
+```
+
+**Backend:** Python, FastAPI, Pydantic e Uvicorn. **Frontend:** React, TypeScript, Vite e Tailwind CSS. As pastas de sessão guardam mídia MKV, JSON e JSONL versionados e relatórios Markdown. FFmpeg, FFprobe, psutil e `nvidia-smi` dão suporte à gravação, à inspeção e à telemetria. O servidor verifica a origem e aplica CSP restritiva e `Cache-Control: no-store`. [Referência de arquitetura](docs/ARCHITECTURE.md)
+
+## Qualidade e testes
+
+**1.562 testes aprovados na baseline auditada 0.5.0**, anterior à atualização para 0.6.0. O auditor reproduziu **1.530** (1.037 Python, 480 de frontend e 13 do classificador) e inspecionou **32 testes Playwright** executados pelo operador no Chrome.
+
+Os testes Python usam pytest. As verificações do frontend usam Vitest, React Testing Library, axe-core e Playwright. A auditoria do I5b recebeu parecer **APPROVED**, com **0 achados críticos, 0 altos, 0 médios, 3 baixos e 2 informativos**. [Escopo e limitações da auditoria](docs/I5B_AUDIT.md)
+
+## Metodologia de engenharia
+
+```mermaid
+flowchart LR
+    A["Autorização humana"] --> B["Arquitetura"]
+    B --> C["Implementação"]
+    C --> D["Testes"]
+    D --> E["Auditoria independente"]
+    E --> F["Aprovação humana"]
+```
+
+No fluxo de *Harness Engineering*, o desenvolvedor define o escopo e aprova a entrega. O ChatGPT apoia o planejamento, Claude Code e Codex cuidam de tarefas delimitadas, e o Gemini já atuou como revisor independente. [Registro de desenvolvimento](docs/DEVELOPMENT_LOG.md)
 
 ## Direção futura
 
-**Visão de produto proposta: Local Machine Learning Observability & Experimentation Platform.** O modelo de sessões e evidências pode ser generalizado para previsão, regressão, classificação, sistemas de recomendação, avaliação de LLMs e experimentação estatística. Uma integração futura com MLflow poderia complementar o fluxo local de evidências. Esses fluxos e a integração são propostas. [Roadmap](ROADMAP.md)
+**Direção proposta: Local Machine Learning Observability & Experimentation Platform.** O modelo de sessões e evidências pode se estender a previsão, regressão, classificação, recomendação, avaliação de LLMs e experimentação estatística. A integração com MLflow permanece como proposta. [Roadmap](ROADMAP.md)
 
 ## Documentação
 
