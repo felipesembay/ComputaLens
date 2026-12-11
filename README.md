@@ -1,201 +1,167 @@
-# NeuroPilot
+<div align="center">
+  <img src="frontend/public/assets/favicon.svg" width="64" height="64" alt="NeuroPilot radar mark">
+  <h1>NeuroPilot</h1>
+  <p><strong>Local Observability Studio</strong></p>
+  <p>Record manual simulator sessions, monitor resource usage, and review technical evidence on your machine.</p>
+  <p>
+    <code>Version 0.6.0</code>
+    <code>Local-first</code>
+    <a href="docs/I5B_AUDIT.md"><code>Independent audit: Approved</code></a>
+    <a href="#quality-and-testing"><code>Audited baseline: 1,562 tests</code></a>
+  </p>
+  <p><a href="#quick-start">Quick start</a> · <a href="#architecture">Architecture</a> · <a href="#documentation">Documentation</a> · <a href="#future-direction">Future direction</a></p>
+  <img src="docs/assets/screenshots/catalog-dark.png" width="1000" alt="NeuroPilot dashboard in dark mode with session filters, a paginated catalog, and integrity and resource links for synthetic sessions">
+  <p><sub>Dark theme · administrative catalog with synthetic fixtures from the audited 0.5.0 build.</sub></p>
+</div>
 
-Plataforma local de pesquisa, gravação, reprodução e análise de sessões de pilotagem humana em simuladores esportivos civis. Prioriza qualidade dos dados, reprodutibilidade experimental, eficiência computacional, privacidade e documentação técnica.
+## Overview
 
-## Escopo aprovado do MVP
+A video file captures what was on screen. Understanding a run also means knowing how it ended, whether the file can be decoded, and what the machine was doing while it ran. NeuroPilot keeps those records together so you can inspect a session and trace the evidence behind its report.
 
-Gravar vídeo de sessões manuais com monitor e região configuráveis; gerenciar início, parada e falhas; manter catálogo local e manifestos JSON versionados; reproduzir gravações; analisar sua qualidade técnica; monitorar CPU, GPU, RAM e armazenamento; produzir relatórios e um dashboard local de reprodução e análise. Testes automatizados e documentação dos experimentos fazem parte das entregas.
+The current application supports manually operated civilian sports simulators. It stores versioned session manifests and artifacts locally and provides a read-only interface for reviewing them.
 
-O MVP exclui coleta de eventos de controle, emissão ou injeção de comandos, controle autônomo, simuladores militares e treinamento de modelos de pilotagem autônoma. O reconhecimento do controle pelo sistema não amplia esse escopo.
+## Key features
 
-## Estado e proveniência
+| Capability | What you can do |
+| --- | --- |
+| Session management | Create administrative records, capture an explicitly confirmed X11 region, and browse sessions by state, report status, or ID. |
+| Resource monitoring | Inspect sampled CPU, RAM, GPU, and storage metrics, including missing samples and storage guard decisions. |
+| Technical file integrity | Analyze saved video offline for container, stream, decoding, and completeness checks. Missing evidence stays inconclusive. |
+| Offline reports | Consolidate manifest, quality, and resource evidence into canonical JSON and derived Markdown. |
+| Local dashboard | Review the catalog, session details, integrity, resources, and playback availability through a read-only web interface. |
+| Security and privacy | Serve the dashboard on loopback with same-origin requests, a restrictive content security policy, and an explicit public build directory. |
+| Reproducibility | Trace technical findings through versioned manifests, recorded settings, artifact checksums, and synthetic regression fixtures. |
+| Independent review | Follow the evidence behind the I5b audit and its accepted limitations. [Audit report](docs/I5B_AUDIT.md) |
 
-**Observado pelo agente:** ambiente virtual em `neuropilot/` com Python 3.12.3 e pytest 9.2.0; `requirements.txt` com versões fixadas; vídeo `tests/output/test_nvenc.mp4` preservado. I1.1/R-01 está no commit `dcb6795`. A implementação I2 adiciona gravador e ciclo de vida com testes sintéticos. FFmpeg/FFprobe 6.1.1-3ubuntu5 foram consultados; a inspeção e o encerramento foram exercitados com vídeo sintético em CPU. A captura real X11/NVENC ainda não foi executada pelo agente.
+## Screenshots
 
-**Fornecido pelo usuário, não reproduzido pelo agente:** Ubuntu 24.04/X11, Python nativo 3.12.3, RTX 4060 com 8188 MiB de VRAM, driver 580.196.07 indicando compatibilidade CUDA 13.0, aproximadamente 32 GB de RAM, 152 GiB livres no SSD NVMe no diagnóstico inicial, FFmpeg 6.1.1, Codex CLI 0.175.0 e Bubblewrap 0.9.0. O usuário validou `pip check` e importações de OpenCV, MSS, Pygame, evdev, NumPy, Pandas e PyArrow. O agente observou Python 3.12.3 e comandos de leitura/Git funcionando em verificações anteriores; isso não valida captura no sandbox.
+<div align="center">
+  <img src="docs/assets/screenshots/catalog-light.png" width="690" alt="Light-theme session catalog showing filters and synthetic session rows">
+  <img src="docs/assets/screenshots/mobile-navigation.png" width="170" alt="Dark-theme mobile dashboard with the navigation drawer open and the Sessions item selected">
+</div>
 
-**Benchmark fornecido pelo usuário:** FFmpeg/H.264 NVENC, 1920 × 1080, 60 FPS, 10 s, 600 frames, 425 FPS de processamento, speed 7.04x, preset p4, CQ 23, 25.328.802 bytes; FFprobe confirmou H.264. É um benchmark sintético e não comprova desempenho com o simulador em execução. Os 425 FPS não são a taxa de quadros do vídeo.
+The desktop and mobile views come from the same synthetic Playwright evidence as the hero image. Overview, Integrity, Resources, and About captures are listed in the [asset inventory](docs/assets/README.md).
 
-**Evidência fornecida pelo usuário, não reproduzida pelo agente — captura real de 10/12/2026 (I2):** sessão `049240bd-42d3-4ec2-8378-1224f3e2d6b1`, display `:1`, DP-2, região (1920,0,1920,1080), vídeo H.264 de 30 s, 1785 frames e 74.586.272 bytes. Estado `completed`, motivo `duration`, returncode 0, sem encerramento forçado; diagnóstico vazio e decode integral externo por CPU com retorno 0, sem erros reportados. Não foi uma captura realizada ou reinspecionada pelo agente. O manifesto original mantém `decode_checked=false`, referente à inspeção básica interna; a evidência de decode externo é registrada separadamente, sem alterar o experimento.
+## Architecture
 
-**Evidências fornecidas pelo operador humano, não reproduzidas pelo agente — validações operacionais do I3/I3.1 (10/12/2026):** (1) gravação de 60 s (`completed`/`duration`, FFmpeg rc `0`, CLI `0`, `forced=false`, `shutdown_seconds=null`, H.264 1080p, 3.578/3.600 quadros — 22 de diferença sem classificação como descarte/duplicação —, ≈ 139 MB, decode `0`, `ffmpeg.log` vazio, 60 amostras periódicas + 1 final, cobertura temporal de 98,4%, 8 campos do `nvidia-smi` válidos, guarda sem degradação, `PGREP=1`); e (2) teste de encerramento manual por `Ctrl+C` (sessão `ebbc209f-b79e-4b28-9221-eab41cfac56a`, manifesto v3, `completed`/`user`, `stop_requested=true`, `shutdown_seconds=0.26381001200002174`, `returncode=255`, `forced=false`, `EXIT=0`, `PGREP=1`, H.264 1080p, 29,35 s, 1.746/1.761 quadros — 15 de diferença sem classificação como descarte/duplicação —, 70.217.624 bytes, decode integral por CPU `DECODE=0`, `ffmpeg.log` vazio, `resources.jsonl` `complete` com 29/30 amostras e `temporal_coverage=0.966667`, CPU da árvore 28/29 válidas sem inferir causa e demais métricas 29/29 válidas, guarda `stopped` sem degradação e `exceeded=false`). Permanecem pendentes: CA-04 integral, validação de CA-07 em cenários adicionais e experimento de 600 s; `experimental_evaluation` permanece `not_evaluated`.
+```mermaid
+flowchart LR
+    CLI["Python CLI"] --> Capture["Capture and resource sampling"]
+    CLI --> Analyze["Offline integrity checks"]
+    CLI --> Reports["Report builder"]
+    Capture --> Files[("Local session folders")]
+    Analyze -->|Reads video and writes quality evidence| Files
+    Reports -->|Reads evidence and writes reports| Files
+    Files -->|Read-only session data| API["FastAPI on loopback"]
+    Build["Compiled frontend"] -->|Explicit static directory| API
+    API -->|Same-origin UI and API| UI["Browser dashboard"]
+```
 
-## Configuração de monitores fornecida
+The CLI records and processes session artifacts. The dashboard reads them through the same local server that serves the compiled UI. The [architecture reference](docs/ARCHITECTURE.md) covers storage contracts, routing, and security boundaries.
 
-| Monitor | Índice MSS | Resolução | Origem global X11 |
-| --- | --- | --- | --- |
-| DP-2, principal | 1 | 1920 × 1080 | left=1920, top=0 |
-| HDMI-0, secundário | 2 | 1920 × 1080 | left=0, top=0 |
+### Technology stack
 
-A seleção deve ser configurável. Índices MSS são referências de diagnóstico, não identificadores fixos nem índices diretamente reutilizáveis no FFmpeg. A configuração efetiva deve resolver a região para coordenadas globais X11.
+| Layer | Technologies |
+| --- | --- |
+| Backend | Python 3.12, FastAPI, Pydantic v2, Uvicorn |
+| Frontend | React, TypeScript, Vite, Tailwind CSS |
+| Storage | Local directories, versioned JSON and JSONL, Markdown, MKV media |
+| Observability | FFmpeg and FFprobe, psutil, NVIDIA telemetry via `nvidia-smi` when available |
+| Testing | pytest, Vitest, React Testing Library, axe-core, Playwright |
+| Security | Loopback binding, read-only `GET` and `HEAD`, origin checks, CSP, and `Cache-Control: no-store` |
 
-## Estrutura e documentação
+## Engineering methodology
 
-O pacote `src/neuropilot_local/` contém configuração, manifesto, armazenamento e CLI. `configs/i1.example.json` é um exemplo sanitizado; `tests/` contém testes sintéticos. Os diretórios existentes `src/capture/` e `src/utils/` podem apoiar implementação futura. `src/controller/` e `src/dataset/` são reservas históricas sem função no MVP. `data/`, `logs/`, `models/`, `checkpoints/`, saídas de testes e `neuropilot/` ficam fora do Git; pastas de modelos não autorizam treinamento. O Git não preserva diretórios vazios.
+The project uses a Harness Engineering workflow. The developer defines what an increment may change, and each checkpoint records the tests, evidence, and review needed to approve it.
 
-`recorder.py` encapsula FFmpeg/FFprobe, `session.py` coordena a gravação em primeiro plano, `resources.py` contém telemetria de recursos e a guarda de armazenamento (I3), `quality.py` a análise offline de integridade do vídeo (I4a) e `report.py` a consolidação offline de relatórios técnicos (I4b); `dashboard_schemas.py`, `dashboard_service.py`, `dashboard_api.py` e `dashboard_server.py` formam o backend local somente leitura do dashboard (I5a), importado apenas pelo comando `dashboard`. A aplicação usa biblioteca padrão, a instalação MSS já existente para consultar geometria de monitores, psutil já fixado em `requirements.txt` e o `nvidia-smi` do driver; não passa frames por Python. Versão local da aplicação: 0.5.0. `requirements.txt` permanece inalterado; além dele, somente as dependências opcionais de `requirements-dashboard.txt` foram instaladas em `neuropilot/`, usadas exclusivamente pelo comando `dashboard`.
+```mermaid
+flowchart LR
+    A["Human authorization"] --> B["Architecture"]
+    B --> C["Implementation"]
+    C --> D["Testing"]
+    D --> E["Independent audit"]
+    E --> F["Human approval"]
+```
 
-- [Orientações para agentes](AGENTS.md)
-- [Roadmap e primeiro incremento](ROADMAP.md)
-- [Arquitetura e contratos propostos](docs/ARCHITECTURE.md)
-- [Requisitos numerados e critérios mensuráveis](docs/REQUIREMENTS.md)
-- [Evidências e histórico](docs/DEVELOPMENT_LOG.md)
+ChatGPT supports requirements and architectural planning. Claude Code and Codex take scoped implementation, testing, or documentation tasks. Gemini has served as an independent reviewer. Roles vary by increment, with the audit assigned separately from implementation. The developer owns authorization, native validation, and acceptance. See the [development record](docs/DEVELOPMENT_LOG.md) for individual assignments and evidence.
 
-## Executar I1 sem instalar dependências
+## Quality and testing
 
-Executar a partir da raiz do repositório, com o ambiente virtual existente:
+The independent I5b audit returned **APPROVED** for the **0.5.0 baseline**, before the targeted move to 0.6.0.
+
+| Suite | Passed | Evidence |
+| --- | ---: | --- |
+| Python | 1,037 | Reproduced by the auditor |
+| Frontend | 480 | Reproduced by the auditor |
+| Bundle classifier | 13 | Reproduced by the auditor |
+| Playwright | 32 | Run by the operator in Chrome and inspected by the auditor |
+| **Total** | **1,562** | **1,530** reproduced directly and **32** inspected from the native run |
+
+The audit recorded **0 critical, 0 high, 0 medium, 3 low, and 2 informational** findings. The auditor could not reproduce Playwright in its sandbox because the Chrome executable was unavailable there. [Independent audit and scope](docs/I5B_AUDIT.md)
+
+## Quick start
+
+Open the read-only dashboard with an empty catalog. This walkthrough uses no recording tools or GPU.
+
+### Prerequisites
+
+- Python **3.12.3** with `venv` available.
+- Node.js **22.18.0** and npm **10.9.3** to build the frontend.
+- A local browser. A prebuilt frontend and installed dependencies let you skip installation and build.
+
+### Install
+
+Run these commands from the repository root. If `neuropilot/` already contains your project environment, skip the first line. The frontend install uses the lockfile and disables install scripts and browser downloads.
 
 ```bash
-PYTHONPATH=src neuropilot/bin/python -m neuropilot_local --help
-PYTHONPATH=src neuropilot/bin/python -m neuropilot_local validate-config --config configs/i1.example.json
-PYTHONPATH=src neuropilot/bin/python -m neuropilot_local create --config configs/i1.example.json
-PYTHONPATH=src neuropilot/bin/python -m neuropilot_local list --root data/sessions
-PYTHONPATH=src neuropilot/bin/python -m neuropilot_local show --root data/sessions UUID_DA_SESSAO
+python3.12 -m venv neuropilot
+neuropilot/bin/python -m pip install -r requirements-dashboard.txt
+(
+  cd frontend
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci --ignore-scripts --strict-peer-deps --engine-strict --no-audit --no-fund
+)
 ```
 
-`UUID_DA_SESSAO` deve ser substituído pelo identificador retornado por `create`. Esse comando grava somente `manifest.json` em um novo diretório UUID v4, com timestamp UTC e estado `created`. Não há vídeo, coleta ou processo externo. Os exemplos de `create` acima são instruções de uso; nesta entrega sua execução foi testada apenas com dados sintéticos em diretórios temporários.
-
-`validate-config` imprime a configuração efetiva sem criar diretórios. A raiz relativa é resolvida a partir do arquivo JSON; `--root` relativo é resolvido a partir do diretório de execução. A configuração exige todos os campos do exemplo, rejeita campos desconhecidos, chaves JSON duplicadas e números não finitos. Largura/altura devem ser positivas e pares para o perfil H.264; FPS é inteiro positivo, duração e intervalo são positivos finitos; CQ vai de 0 a 51, preset de p1 a p7. Só o perfil declarado `h264_nvenc` é aceito; sua disponibilidade não é consultada em I1. Não se mede espaço livre nesta fase: valida-se apenas a coerência do orçamento.
-
-`list` retorna array JSON em ordem de identificador, com status `valid` ou `invalid` e diagnóstico por entrada. Raiz ausente equivale a catálogo vazio, sem criá-la. `show` retorna o manifesto validado. Nenhuma leitura repara ou migra arquivos. Códigos de saída: **0** para sucesso (incluindo catálogo com entradas inválidas), **1** para erro de operação/validação, **2** para erro de sintaxe da CLI; ajuda retorna **0**. Dados saem em stdout; erros de operação em stderr.
-
-Em I1.1, argumentos `--root` e `--config` vazios, somente com espaços ou contendo caractere nulo são rejeitados com código 1 antes da conversão para `Path`. `.` continua válido quando explícito. Espaços nas extremidades de caminhos não vazios são preservados literalmente; não há remoção silenciosa. Arquivos regulares soltos na raiz são intencionalmente ignorados pelo catálogo; diretórios e links simbólicos são inspecionados e sinalizados quando inválidos.
-
-CLI e manifestos usam escapes JSON ASCII (`ensure_ascii=True`). `json.loads` recupera o conteúdo Unicode original, incluindo os nomes representados por `surrogateescape` em sistemas POSIX. Assim, um diretório com nome não UTF-8 é diagnosticado sem impedir a listagem das sessões válidas e sem substituir bytes por caracteres de reposição.
-
-Raízes com links simbólicos ou componentes existentes que sejam arquivos são rejeitadas. Referências de artefatos devem ser relativas e internas à sessão; links simbólicos não são aceitos. A raiz absoluta é registrada no manifesto, portanto mover um catálogo exige estratégia explícita de relocação, ainda não implementada. Use armazenamento local sob controle do usuário, sem alterações concorrentes de caminhos por outros processos.
-
-A configuração e o armazenamento aplicam a mesma normalização lexical, após verificar componentes inseguros do caminho original. Essa normalização não é resolução de links simbólicos; no ambiente Ubuntu/Linux, a raiz normalizada usa uma única barra inicial. Manifestos devem conter exatamente essa forma absoluta, sem aliases com `.`, `..`, barras repetidas ou barra final não raiz; leitura e atualização rejeitam formas divergentes sem repará-las. Referências de artefatos podem apontar para arquivos ainda ausentes, mas seus ancestrais existentes devem ser diretórios.
-
-A API `write_manifest` substitui somente registro existente e válido. Sessões ausentes, órfãs, corrompidas, de versão desconhecida ou com raiz incompatível não são criadas/reparadas por atualização. Só `create` inicializa registros. Falha ao limpar um temporário mantém a exceção original e acrescenta diagnóstico via nota e logging; pode restar temporário para revisão manual.
-
-## Gravação mínima I2
-
-Confirme a região e o display no JSON antes de iniciar. Não presuma `:0`: confira o display da sessão gráfica ativa com `echo $DISPLAY` (no Ubuntu 24.04/GDM ele pode ser `:1`) e ajuste explicitamente a configuração local. O exemplo histórico seleciona DP-2/MSS 1, origem global (1920,0), 1920 × 1080 e display `:0`. A geometria atual consultada com MSS deve coincidir; divergência é recusada, sem seleção silenciosa de outro monitor. Display exige formato local `:N` ou `:N.S`. Só a operação `record` aplica limites de integração: origem não negativa em int32, dimensões até 16384, FPS de 1 a 240 e duração de até 86400 s. Os limites não garantem capacidade do encoder ou desempenho.
+### Build
 
 ```bash
-PYTHONPATH=src neuropilot/bin/python -m neuropilot_local record --help
-PYTHONPATH=src neuropilot/bin/python -m neuropilot_local record --config configs/local/record.json --duration 30 --confirm-capture
+npm --prefix frontend --offline --ignore-scripts run build
 ```
 
-O segundo comando captura a tela de verdade e deve ser usado somente quando a região puder ser gravada. `--confirm-capture` é obrigatório. `--duration` substitui a duração apenas na sessão; não altera o JSON. O comando permanece em primeiro plano e encerra pela duração do vídeo ou por Ctrl+C/SIGTERM; originalmente em I2 criava sessão v2 e, desde I3, cria sessão monitorada **v3** (veja a seção I3 abaixo). `create` continua gerando apenas registro administrativo v1; não existe migração nem gravação em registro v1 preexistente.
-
-### Configuração local usada na validação de 10/12/2026
-
-O operador confirmou falha de conexão MSS em `:0` e sucesso em `:1`. A captura funcionou após criar `configs/local/record.json`, mantendo o código-fonte inalterado. Esse arquivo contém uma configuração completa com os demais campos do exemplo; os dois ajustes relatados foram:
-
-```json
-{
-  "display": ":1",
-  "sessions_root": "../../data/sessions"
-}
-```
-
-O trecho acima mostra apenas os campos ajustados e não substitui a configuração completa. `sessions_root` relativo é ancorado no diretório do arquivo JSON: de `configs/local/`, `../../data/sessions` aponta para `data/sessions/` na raiz do projeto. Já o exemplo em `configs/` usa `../data/sessions`. Copiar o mesmo texto relativo para um nível diferente muda o destino; `--root` da CLI, por sua vez, é relativo ao diretório de execução. O exemplo versionado permanece em `:0`, como referência histórica, e não foi alterado nesta consolidação.
-
-O display é local à sessão X11 e deve ser confirmado antes de reutilizar a configuração; `:1` é o valor validado nesse experimento, não um padrão universal. `git check-ignore -v configs/local/record.json` confirmou a regra `.gitignore:66:/configs/local/`. A configuração local permanece privada e não deve ser adicionada à força ao Git. O agente não leu nem alterou seu conteúdo nesta consolidação.
-
-Desde I2.1, `record` compara o display configurado com `$DISPLAY`, tratando `:N` e `:N.0` como equivalentes. Havendo divergência, emite aviso em stderr antes da mensagem de autorização; se a consulta MSS falhar, o erro informa o display configurado consultado e, quando houver, a divergência com `$DISPLAY`. O display configurado continua sendo o único usado: não há fallback nem troca automática. Resolução dinâmica do display permanece não implementada; qualquer evolução deve preservar a região autorizada e evitar troca silenciosa de display/monitor.
-
-Artefatos privados em `data/sessions/<UUID>/`: `manifest.json`, `recording.mkv` (H.264 NVENC, sem áudio, cursor X11 desativado por `-draw_mouse 0`) e `ffmpeg.log` com os últimos 64 KiB de diagnóstico. O arquivo MKV é mantido como saída desta fase; não há remux ou exclusão automática. FFmpeg recebe argumentos separados, sem shell, `-n` para evitar sobrescrita e sem fallback silencioso para CPU. A presença de `h264_nvenc` na lista de encoders não comprova disponibilidade real da GPU; falha de inicialização gera sessão `failed` e diagnóstico. A referência `video` só entra no manifesto depois que o processo FFmpeg foi criado; falha de spawn registra apenas `ffmpeg.log`.
-
-Estados v2: `created → recording → stopping → completed`, ou `failed`/`interrupted` conforme a falha. `completed` exige encerramento normal e FFprobe confirmando um stream H.264, dimensões e duração positiva. A inspeção registra `decode_checked=false`; não equivale a decodificação completa, medição da taxa efetiva ou aprovação dos critérios experimentais. Parada manual limpa pode resultar em `completed` com duração curta e motivo `user`. Código 255 só é aceito nessa parada explícita, após inspeção válida. Falha entre o spawn e a persistência de `recording` (escrita do manifesto ou thread de diagnóstico) com parada escalonada ou não confirmada gera `created → interrupted`, que bloqueia nova gravação quando o SIGKILL não foi confirmado.
-
-Ctrl+C/SIGTERM solicita SIGINT ao FFmpeg; se necessário, escalona para SIGTERM e SIGKILL. Esperas limitadas a 5 + 3 + 1,5 s; sinais repetidos são ignorados durante esse encerramento limitado no processo principal. SIGKILL não confirmado é memorizado: nova chamada de parada relança o mesmo erro, sem outro ciclo de 9,5 s. Estado forçado ou watchdog não é anunciado como sucesso. `shutdown_seconds` mede o encerramento confirmado; `elapsed_seconds` mede o intervalo observado desde a tentativa de início até o fim da tentativa de encerramento, incluindo inicialização, e não substitui a duração do vídeo. Se não houver confirmação de término, `returncode`/`shutdown_seconds` ficam nulos e não se presume que o processo tenha terminado. A inspeção posterior tem timeout separado de 10 s. Não há comando de parada por PID, daemon ou serviço HTTP.
-
-Um lock de kernel permite apenas um gravador por raiz de sessões, incluindo processos distintos. Raízes diferentes não compartilham esse lock. Sessão ativa/incompleta ou encerramento não confirmado bloqueia outra gravação naquela raiz até revisão explícita; não há recuperação automática em I2. Arquivos parciais são preservados. Se a escrita final falhar, o vídeo pode estar finalizado, mas o catálogo conserva o último estado persistido e o comando falha. Nunca considerar esse estado como sucesso confirmado.
-
-Em I2, `record` retornava 0 em `completed`, 1 em falha (incluindo `interrupted`) e 130 em cancelamento fora da captura; desde I3, os códigos vigentes de `record` incluem também o código **3** para parada protetiva de armazenamento (veja a seção I3 abaixo). Sintaxe inválida retorna 2. Limites de captura, como `--duration` acima de 86400 s, são rejeitados antes da mensagem de autorização. Quando existe resultado final, o manifesto sai em stdout, inclusive em falha; mensagens de operação vão a stderr. Os comandos administrativos mantêm seu comportamento anterior.
-
-## Monitoramento de recursos e proteção de armazenamento (I3)
-
-`record` sempre grava com monitoramento e produz manifesto **v3**. Registros v1/v2 continuam legíveis e intactos, sem migração.
-
-- **Antes de criar a sessão:** espaço livre da raiz de sessões ≥ `storage.min_free_bytes`. Se for menor, ou não puder ser medido, o comando falha (código 1) sem criar sessão.
-- **Guarda de armazenamento** (thread própria, verificação a cada 0,5 s): espaço livre abaixo de `storage.reserve_bytes` envia um único SIGINT ao FFmpeg (parada controlada, motivo `storage`). Se o espaço não puder ser medido por 5 s seguidos, a proteção é considerada indisponível e a gravação também é parada (motivo `guard_unavailable`). Falhas transitórias ficam registradas como `degraded`, nunca como funcionamento normal.
-- **Telemetria** (thread própria, `resources.sample_interval_seconds`): grava `resources.jsonl` na pasta da sessão com cabeçalho (unidades, fontes, relógios, definições de cobertura e limite de durabilidade), uma amostra por intervalo e resumo. O resumo do JSONL e `monitoring.resources` no manifesto distinguem explicitamente `expected_samples` (esperadas), `attempted_samples` (tentativas de coleta), `written_samples` (`samples`, efetivamente escritas sem erro de E/S), `missed` (perdidas), `valid_samples_by_metric` (válidas por métrica), `temporal_coverage` (`coverage` = escritas / esperadas), `availability_by_metric` (válidas / escritas) e `effective_coverage_by_metric` (válidas / esperadas); denominadores iguais a zero resultam em `null`. Escrita bem-sucedida (`flush` por linha e `fsync` no fechamento, D7) é distinta de garantia absoluta de durabilidade contra perda de energia ou `fsync` do diretório. Métricas: CPU global; CPU e RSS da árvore NeuroPilot (este processo, FFmpeg, nvidia-smi) e do FFmpeg, em % de uma CPU lógica e % da capacidade total; RAM global; GPU por índice via um único `nvidia-smi -lms` contínuo (utilização, memória, temperatura e encoder quando o driver oferece); espaço em disco e tamanho do vídeo. Valor indisponível é `null` com motivo (`not_supported`, `n/a`, `stale`, `warming_up`, `process_gone`, `access_denied`, `error`...), nunca zero. Falha da telemetria nunca muda o resultado da gravação.
-- **Orçamento:** `monitoring.budget.exceeded` registra explicitamente vídeo final acima de `video_budget_bytes`, sem interromper a gravação.
-- **Conceitos separados:** `state=completed` indica integridade técnica básica (encerramento normal e FFprobe), `stop_reason` indica a causa da parada, `monitoring.resources.status="complete"` descreve a **conclusão da escrita dos registros** (cabeçalho, amostras e resumo em `resources.jsonl` sem timeout da thread ou erro de escrita/loop) — **não** a disponibilidade integral das métricas (avaliada por `valid_samples_by_metric`, `availability_by_metric`, `effective_coverage_by_metric`, `unavailable` e `collector_errors`) — e `experimental_evaluation="not_evaluated"` indica que nenhum critério CA foi julgado.
-- `shutdown_seconds` (v3) mede do primeiro pedido de parada até a saída observada; é `null` quando o FFmpeg terminou sozinho pela duração.
-- Um Ctrl+C/SIGTERM repetido durante a gravação de estado ou a finalização é adiado: a finalização termina e o manifesto nunca fica preso em `stopping` por esse motivo.
-
-Códigos de `record`: **0** concluída normalmente; **3** vídeo íntegro na inspeção básica, parado pela proteção de armazenamento (critérios experimentais permanecem não avaliados); **1** falha; **130** cancelado antes do início da captura; **2** sintaxe. Avisos de guarda degradada e de sinal adiado vão para stderr.
-
-## Análise offline de integridade técnica do vídeo (I4a)
+### Run
 
 ```bash
-PYTHONPATH=src neuropilot/bin/python -m neuropilot_local analyze --root data/sessions <session_id> [--replace]
+sessions_dir="$(mktemp -d)"
+PYTHONPATH=src neuropilot/bin/python -m neuropilot_local dashboard \
+  --root "$sessions_dir" \
+  --static-dir frontend/dist
 ```
 
-Analisa o vídeo de uma sessão encerrada (manifesto v2 ou v3, inclusive `failed`/`interrupted` com vídeo) sem modificá-lo e grava `quality.json` na pasta da sessão por escrita atômica. O manifesto nunca é alterado. A análise usa o mesmo lock do gravador: é recusada enquanto houver gravação ou outra análise na mesma raiz. Um `quality.json` existente só é substituído com `--replace`, e a nova análise é comparada com a anterior.
+Open **<http://127.0.0.1:8765>** and select **Sessions** (`Sessões`). The catalog starts empty. Use **Ctrl+C** to stop the server. Keep `--static-dir` separate from the session root and limited to public build files, with no private data or links to it.
 
-O relatório (`schema_version` 1) separa `analysis` (resultado determinístico, com `analysis_digest` SHA-256 canônico), `reproducibility` (comparação com a análise anterior) e `execution` (datas, duração e versão, variáveis). Em `analysis.checks`, cada conceito recebe `passed`, `failed` ou `inconclusive` com justificativa:
+The public CLI also exposes `validate-config`, `create`, `list`, `show`, `record`, `analyze`, and `report`. Run `PYTHONPATH=src neuropilot/bin/python -m neuropilot_local --help` for command descriptions.
 
-- **Integridade:** contêiner legível com stream de vídeo, decodificação completa por CPU (`ffmpeg ... -threads 1 -fps_mode passthrough -enc_time_base:v demux -f framemd5`) sem mensagens de erro e PTS de apresentação estritamente crescentes. O código de saída 0 não basta: arquivos truncados ou corrompidos podem terminar com 0 e mensagens de erro. O SHA-256 identifica o conteúdo e não prova integridade.
-- **Completude:** os quadros apresentados cobrem a duração declarada no **cabeçalho** do contêiner (Matroska/WebM e MP4/MOV), medida entre o primeiro e o último quadro apresentado (em aritmética exata `Fraction`), com tolerância de 2 intervalos nominais, ou 0,1 s quando a taxa nominal é desconhecida. Em formatos cuja duração é apenas estimada pelo FFprobe (por exemplo, MPEG-TS), a completude é `inconclusive`: um arquivo truncado estimaria a própria duração truncada. Apresentação que excede a duração declarada também é `inconclusive`. Diferença entre pacotes e quadros é apenas informativa.
-- **Conformidade:** codec, resolução e duração frente às expectativas (duração com tolerância de 1 s; não aplicável em parada antecipada ou sessão não concluída, o que torna o item inconclusivo).
-- **Reprodutibilidade:** análise repetida da mesma origem com as mesmas ferramentas, expectativas e contexto deve produzir o mesmo digest; sem análise anterior, origem, ferramentas, expectativas ou contexto diferentes, o resultado é inconclusivo.
+## Future direction
 
-**Ausência de evidência nunca é veredito sobre o arquivo (I4a.1).** Metadados ausentes (codec, resolução incompleta) e ferramentas que não rodam, não carregam (códigos 126/127), são encerradas por sinal ou limite de recursos, excedem o tempo ou produzem saída não interpretável (em metadados, pacotes ou decodificação) resultam em `inconclusive`. Somente uma recusa do próprio FFprobe/FFmpeg ao ler o arquivo (código de saída positivo) ou mensagens de erro de uma passagem que terminou contam como `failed`. Na reanálise com `--replace`, uma análise sem evidência completa por falha de ferramenta não substitui um `quality.json` anterior válido.
+**Proposed product vision: Local Machine Learning Observability & Experimentation Platform.** The session and evidence model could generalize to forecasting, regression, classification, recommendation systems, LLM evaluation, and statistical experimentation. A future MLflow integration could complement the local evidence workflow. These workflows and the integration are proposals. [Roadmap](ROADMAP.md)
 
-**Limites dos subprocessos** (padrões de `QualityDeps`, validados na criação): 120 s por consulta FFprobe; decodificação com 120 s + 4 × duração declarada, com teto absoluto de 3600 s independente dos metadados do arquivo (`decode_timeout_max`); 4 GiB de espaço de endereçamento por processo (`RLIMIT_AS`); 512 MiB por arquivo escrito, que limita a saída capturada (`RLIMIT_FSIZE`, sem ler `stdout` quando o processo morre por sinal); sem core dump; 4 MiB de stderr lidos de volta (o excedente é marcado como `truncated`); sem stdin, sem shell e sem as variáveis `FFREPORT`/`AV_LOG_*`, que fariam o FFmpeg escrever relatórios próprios. A saída é guardada em arquivos temporários anônimos do sistema, nunca na pasta da sessão. Limites, duração e diagnósticos parciais de cada fase ficam em `execution`, fora do digest. A origem é aberta sem seguir links simbólicos, e trocá-la durante a análise (inclusive por um link para o mesmo arquivo) aborta sem relatório. Parâmetros inválidos da API (`Expectations`, `QualityDeps`, contexto) são recusados antes de qualquer ferramenta.
+## Documentation
 
-Indicadores descritivos: intervalos entre quadros (n, mínimo, p5, p50, p95, p99, máximo, média e desvio padrão populacional; percentis por interpolação linear), histograma relativo ao intervalo nominal, intervalos acima de 100 ms, posições da grade nominal sem quadro apresentado, taxa média de apresentação, desvio da contagem frente a duração × taxa nominal e quadros consecutivos idênticos. Esses indicadores não classificam quadros como descartados ou duplicados e não julgam critérios experimentais (CA-*), cuja avaliação continua pendente e não foi implementada no I4b. Métricas ausentes são `null` com motivo. Mensagens das ferramentas são normalizadas (sem caminhos absolutos nem endereços de memória). Em uma única execução com vídeo sintético 1080p60 de 10 s, a análise levou cerca de 2,5 s com uma thread (observação do agente, não é medição de desempenho nem vale para gravações reais).
+| Document | What it covers |
+| --- | --- |
+| [Roadmap](ROADMAP.md) | Delivered increments and project direction |
+| [Architecture](docs/ARCHITECTURE.md) | Components, storage contracts, and security boundaries |
+| [Requirements](docs/REQUIREMENTS.md) | Approved MVP scope and acceptance criteria |
+| [Development log](docs/DEVELOPMENT_LOG.md) | Decisions, evidence, and increment history |
+| [I5b plan and authorization](docs/I5B_PLAN.md) · [Decisions](docs/I5B_AUTHORIZATION.md) | Dashboard checkpoints and operator approvals |
+| [Implementation](docs/I5B_IMPLEMENTATION_REPORT.md) · [Hardening](docs/I5B_HARDENING_REPORT.md) · [Audit](docs/I5B_AUDIT.md) | Dashboard delivery, validation, and accepted findings |
 
-## Relatório técnico consolidado da sessão (I4b)
+## Limitations
 
-```bash
-PYTHONPATH=src neuropilot/bin/python -m neuropilot_local report --root data/sessions <session_id> [--replace]
-```
+- Recording targets Linux/X11 with FFmpeg and NVENC. Browser playback depends on container and codec support. Effective media playback was outside the audited browser validation.
+- The dashboard displays technical evidence. Experimental evaluation remains `not_evaluated`.
+- Screen-reader use, native browser zoom, and full WCAG conformance remain unverified. The network observations cover the instrumented browser context.
 
-Consolida offline, somente em leitura, `manifest.json`, `quality.json` e `resources.jsonl` de uma sessão em `report.json` (fonte canônica, `schema_version` 1, `kind` `neuropilot.session_report`, com `report_digest` SHA-256 canônico do corpo) e `report.md` (derivado exclusivamente do JSON). Não reexecuta FFmpeg/FFprobe, análise ou coletores, não lê o vídeo e nunca altera as fontes; usa o mesmo lock do gravador. Aceita manifesto v1 `created` (apenas dados administrativos) e v2/v3 encerrados (`completed`, `failed`, `interrupted`); recusa sessões ativas e manifestos inválidos.
+## Author
 
-- A proveniência registra somente o que foi lido: `provenance.resources.schema_version` é o inteiro encontrado no cabeçalho (ou `null`), e `resources.origin` só aponta para `resources.jsonl` quando o arquivo é consolidado. Booleanos JSON nunca valem como `0`/`1` em schemas e comparações (I4b.1).
-- Artefatos opcionais ausentes, inválidos, incompletos, de schema desconhecido ou inconsistentes não impedem o relatório: o estado e o motivo de cada um ficam em `artifacts`, `missing_information` e `inconsistencies`, e dados não confiáveis nunca são promovidos (sem `checks` nem estatísticas). Vereditos `failed`/`inconclusive` do `quality.json` são reproduzidos literalmente.
-- Estatísticas descritivas de recursos usam somente amostras periódicas (`tick`), com grupos separados (máquina, árvore NeuroPilot, crescimento do vídeo), percentis por interpolação linear e desvio padrão populacional (convenção do I4a); a amostra final aparece à parte e valores ausentes permanecem `null`, nunca zero.
-- Privacidade: configuração por allowlist (sem `sessions_root`), textos sanitizados (raízes privadas, caminhos absolutos, credenciais aparentes), diagnósticos das ferramentas apenas contados.
-- Limites de leitura aplicados durante a leitura: `quality.json` 64 MiB, `resources.jsonl` 128 MiB / 200.000 linhas / 1 MiB por linha, relatório anterior 64 MiB, `manifest.json` 64 MiB (lido com limite antes da leitura validada, que continua sem limite próprio); links simbólicos, FIFOs e arquivos não regulares são recusados. Esses limites não são limites de memória do processo.
-- Persistência: os dois temporários são preparados e sincronizados antes de qualquer substituição; `report.md` é substituído primeiro e `report.json` por último. Não há transação conjunta: se a substituição de `report.json` falhar, o JSON anterior é preservado e o erro avisa que `report.md` pode estar dessincronizado. `verify_report_pair()` (API) valida suas opções, aceita caminho relativo (ancorado no diretório atual, sem links) e classifica o par em `absent`, `missing_json`, `missing_markdown`, `invalid_json`, `invalid_markdown`, `mismatch` ou `consistent`, sem reparar.
-
-Códigos de `report`: **0** relatório gerado (não aprova integridade das fontes, disponibilidade completa, critérios experimentais nem desempenho; avisos em stderr quando há artefatos não plenamente válidos ou inconsistências); **1** erro ou recusa; **2** sintaxe; **130** interrupção, com mensagem que distingue preservação dos relatórios anteriores de estado indeterminado. `experimental_evaluation` permanece `not_evaluated`: o I4b não julga critérios CA-*.
-
-## Dashboard local somente leitura — backend I5a
-
-Autorizado em 2026-12-10 ([autorização](docs/I5_AUTHORIZATION.md), [plano consolidado](docs/I5_PLAN.md)) e implementado em escopo sintético ([relatório de implementação](docs/I5A_IMPLEMENTATION_REPORT.md)); a [auditoria independente](docs/I5A_AUDIT.md) emitiu `APPROVED WITH MINOR CHANGES`. O hardening **I5a.1** foi autorizado ([autorização](docs/I5A_HARDENING_AUTHORIZATION.md)) e aplicado ([correções](docs/I5A_REVIEW_FIXES.md)). **I5a/I5a.1 tecnicamente concluído e aprovado**, versão **0.5.0**, conforme a [auditoria independente final](docs/I5A_FINAL_AUDIT.md), parecer **`APPROVED`**: **4/4 achados `RESOLVED`** (`I5A-01` a `I5A-04`), **zero novos achados** e nenhuma nova rodada de hardening. O auditor reproduziu independentemente **`921 passed in 8.69s`** com `-W error` (727 anteriores ao I5a + 158 I5a + 36 I5a.1), confirmando a preservação das dependências e arquivos protegidos. Felipe Sembay aceitou formalmente essa reprodução e a execução do operador (`921 passed in 9.10s`) como suficientes para esta consolidação documental; a tentativa anterior do Codex permanece `INCOMPLETE`, após 57 aprovações e bloqueio em `test_health`, com causa raiz não confirmada e sem reprodução do bloqueio no terminal nativo. Não houve nova execução de pytest nesta retomada. O Checkpoint A permanece **`INCOMPLETE — Historical evidence unavailable`**, com aceitação humana formal (D01), sem recuperação de evidência histórica. Limitações remanescentes preservadas conforme a auditoria final e o [registro de encerramento](docs/DEVELOPMENT_LOG.md#encerramento-i5a). **Versionamento do I5a/I5a.1 permanece pendente de aprovação humana; I5b encerrado documentalmente; I6 permanece não autorizado; `experimental_evaluation = not_evaluated`.**
-
-As dependências opcionais ficam em `requirements-dashboard.txt` (FastAPI, Pydantic v2, Uvicorn sem extras e transitivas fixadas), instaladas somente em `neuropilot/`; `requirements.txt` permanece intacto e os sete comandos anteriores não dependem delas. Sem elas, `dashboard` termina com código 1 e mensagem clara.
-
-```bash
-PYTHONPATH=src neuropilot/bin/python -m neuropilot_local dashboard --root <raiz-de-sessões> [--host 127.0.0.1] [--port 8765]
-```
-
-- Primeiro plano, sem abrir navegador; bind apenas em loopback (`127.0.0.0/8`, `::1` ou `localhost`); porta não privilegiada (1024–65535) ou `0` (efêmera, para testes). A raiz deve existir e é explicitamente indicada; nunca é criada. Ctrl+C ou SIGTERM encerram de forma ordenada (código 0).
-- API `GET`/`HEAD` em `/api/v1/`: `health`, `about`, `overview`, `sessions` (paginado: `limit` padrão 50, máximo 200, `offset`; filtros `state`, `report_status`, `search` por prefixo de UUID), `sessions/{session_id}` e `sessions/{session_id}/media` (reprodução manual, `Range`, somente sessões encerradas). Outros métodos recebem 405; não há `resources/series`, Markdown bruto nem arquivos arbitrários.
-- `report.json` consistente (`verify_report_pair`) é a fonte canônica, apresentada por projeção com allowlist explícita e textos sanitizados; sem relatório consistente, apenas metadados administrativos seguros, disponibilidade de artefatos (por `lstat`, sem ler `quality.json` ou `resources.jsonl`) e a orientação do comando `report`. `experimental_evaluation` permanece `not_evaluated`; valores indisponíveis permanecem `null`.
-- Segurança HTTP local: validação de `Host` (`127.0.0.1`, `localhost`, `[::1]` ou o endereço loopback efetivamente vinculado, sempre na porta efetiva, sem distinguir maiúsculas), recusa de outras origens, nenhum cabeçalho CORS, CSP restritiva, `nosniff`, `no-referrer`, `DENY`, `no-store`, erros em envelope sanitizado sem stack trace. Limites distintos (leitura por arquivo, entradas do catálogo, tamanho de resposta e paginação) e limitações conhecidas (incluindo `I4B-06`) são publicados em `/api/v1/about`; a paginação não limita a leitura. Compatibilidade de MKV/H.264 com navegadores não é garantida.
-
-## Interface administrativa local — I5b
-
-**Estado vigente do I5b:** I5b está encerrado documentalmente, com auditoria independente `APPROVED`. A versão vigente dos metadados é 0.6.0. I6 e o versionamento em Git permanecem sujeitos a autorização específica.
-
-Com um build existente em `frontend/dist`, informe explicitamente o diretório estático:
-
-```bash
-PYTHONPATH=src neuropilot/bin/python -m neuropilot_local dashboard --root "<raiz-de-sessões>" --static-dir frontend/dist
-```
-
-Abra a URL de loopback exibida no terminal. Sem `--static-dir`, o backend mantém o modo I5a. A interface oferece visão geral, catálogo com filtros e paginação, detalhes, integridade, recursos, reprodução manual condicionada à mídia disponível e informações da instância. O diretório indicado em `--static-dir` deve conter exclusivamente artefatos públicos do build, ficar separado da raiz de sessões e estar livre de arquivos privados e de vínculos com eles.
-
-A interface usa as projeções administrativas e os relatórios locais existentes. A reprodução efetiva em navegador permanece sem validação, e a compatibilidade de MKV/H.264 depende do navegador. `experimental_evaluation` permanece `not_evaluated`. Consulte a [auditoria](docs/I5B_AUDIT.md) e o [registro de encerramento](docs/I5B_IMPLEMENTATION_REPORT.md#estado-vigente--close-documental-do-i5b).
-
-## Testes e próximo passo
-
-```bash
-PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 neuropilot/bin/python -m pytest -q -W error -p no:cacheprovider
-```
-
-Os testes automatizados usam fixtures, diretórios temporários e processos simulados; bloqueiam subprocessos reais e conexões de rede; os testes de gravação também substituem o módulo MSS real. Os testes de I3/I3.1 bloqueiam também psutil, `shutil.disk_usage`, `shutil.which` e `mss`/`mss.exception` reais, usando coletores, relógios e processos falsos. Os 174 casos de I1/I1.1/R-01 foram preservados; I2 acrescentou 54 casos, I2.1 31 regressões, I3 88 casos, I3.1 25 regressões da auditoria, I4a 67 casos, I4a.1 115 regressões da auditoria (85 na rodada inicial do Claude Code + 30 na rodada residual do Antigravity; 554 até o I4a.1), I4b 128 casos do Report Builder, I4b.1 45 regressões da auditoria (`tests/test_report_hardening.py`; 727 até o I4b), I5a 158 casos do backend do dashboard (`tests/test_dashboard_service.py`, `tests/test_dashboard_api.py`, `tests/test_dashboard_cli.py`; 885 até o I5a) e I5a.1 36 regressões da auditoria (`tests/test_dashboard_hardening.py`; 921 no total). Os testes do I5a usam somente fixtures sintéticas em `tmp_path`; os de API usam `httpx.ASGITransport` em memória e só os de integração reabrem conexões, restritas a loopback, e um subprocesso do próprio comando `dashboard`. Os testes do I4b usam somente fixtures sintéticas em `tmp_path` e bloqueiam subprocessos, `shutil.which`, `shutil.disk_usage`, psutil e `mss` reais. Os testes do I4a/I4a.1 usam saídas roteirizadas de FFmpeg/FFprobe e bloqueiam `subprocess.run`, `shutil.which`, `shutil.disk_usage`, `mss`/`mss.exception` e as funções de psutil reais (qualquer acesso falha com `AssertionError`). Integrações manuais com FFmpeg/FFprobe reais usaram somente vídeo gerado por CPU, sem tela/GPU/dados privados; evidências no registro de desenvolvimento.
-
-A captura real de 30 s foi realizada e validada pelo operador, que confirmou o monitor correto e qualidade visual satisfatória, incluindo 5 a 10 s iniciais de tela de entrada do jogo. A impressão de reprodução equivalente e de ausência de queda perceptível de qualidade é qualitativa; não comprova ausência de impacto computacional.
-
-A partir dos valores fornecidos, 1785/30 = 59,50 FPS estimados; a diferença de 15 frames frente aos 1800 nominais é 0,8333%, sem comprovar perda ou ausência de duplicação. O tamanho/duração corresponde a aproximadamente 19,89 Mbps médios do arquivo, incluindo contêiner. Os 30,382924 s são tempo total da operação, não tempo isolado de parada. Timestamps, duplicações e consumo de recursos não foram caracterizados nessa evidência. As correções I2.1 dos achados I2-01 a I2-06 da [auditoria](docs/I2_REVIEW_FIXES.md) foram aplicadas e testadas sinteticamente. **I2 e I2.1 estão concluídos**: a auditoria independente emitiu parecer `APPROVED`, sem pendências bloqueadoras, e o usuário autorizou o encerramento formal. O I3 recebeu parecer independente `APPROVED WITH MINOR CHANGES` ([relatório](docs/I3_REVIEW_FIXES.md)) e as oito correções I3.1 (`I3-01` a `I3-08`) foram aplicadas e verificadas com 372 testes sintéticos. Na nova auditoria independente (evidência fornecida pelo usuário), **I3/I3.1 recebeu parecer `APPROVED`**. Após aprovação pelo operador humano das validações operacionais em hardware real (gravação de 60 s e teste de encerramento manual por `Ctrl+C` na sessão `ebbc209f-b79e-4b28-9221-eab41cfac56a`, evidências registradas no [registro](docs/DEVELOPMENT_LOG.md) e não reproduzidas pelo agente), **I3 e I3.1 estão formalmente concluídos e encerrados**. Melhorias opcionais e recuperação explícita permanecem como dívida técnica, sem implementação. Permanecem pendentes: o **CA-04 integral**, a validação do **CA-07** em outros cenários (além do tempo observado de `0,26381001200002174 s ≤ 10 s` nesta sessão) e o **experimento de 600 s**; `experimental_evaluation` permanece `not_evaluated`. **I4a (Quality Analyzer)** e **I4a.1** (hardening inicial + correções residuais, achados `I4A-01` a `I4A-08`) estão **concluídos e encerrados tecnicamente** em 2026-12-10: após a auditoria inicial (`APPROVED WITH MINOR CHANGES`, [auditoria](docs/I4A_AUDIT.md); [correções](docs/I4A_REVIEW_FIXES.md)), a reauditoria independente emitiu parecer **`APPROVED`** ([reauditoria final](docs/I4A_FINAL_AUDIT.md)), com 0 bloqueadores, 8/8 achados originais resolvidos, **554 testes sintéticos aprovados** com `-W error` (372 anteriores ao I4a + 182 específicos de qualidade) e baseline `ee4ad5f` preservada. Na validação sintética complementar pós-rodada residual (`PYTHONPATH=src neuropilot/bin/python scripts/i4a_synthetic_validation.py`, **evidência fornecida pelo operador humano, não reproduzida pelo agente**), **35/35 verificações efetivas** foram aprovadas e 1 registro informativo (`2.41 s` para 10 s de vídeo 1080p60 sintético em CPU, com `SIGXFSZ` `(-25, 0)`) foi reportado; vídeo sintético em CPU não analisa gravações reais. I4a/I4a.1 foi versionado e enviado em `49110fa`, baseline do I4b. **I4b (Report Builder)** foi autorizado ([autorização](docs/I4B_AUTHORIZATION.md), [plano consolidado](docs/I4B_PLAN.md)) e implementado em escopo sintético ([relatório de implementação](docs/I4B_IMPLEMENTATION_REPORT.md)); auditoria independente `APPROVED WITH MINOR CHANGES` ([auditoria](docs/I4B_AUDIT.md)); correções I4b.1 dos achados `I4B-01` a `I4B-07` aplicadas ([correções](docs/I4B_REVIEW_FIXES.md), 45 regressões, 727 testes); **I4b/I4b.1 está tecnicamente concluído e aprovado**, versão **0.5.0**, com parecer **`APPROVED`** na [auditoria independente final](docs/I4B_FINAL_AUDIT.md), sem nova rodada de hardening: **6 achados `RESOLVED`**, **1 `RESOLVED WITH ACCEPTED LIMITATION` (`I4B-06`)**, **5 lacunas de testes tratadas** e **nenhum novo bloqueador** (0 CRITICAL, 0 HIGH, 0 MEDIUM e 0 LOW bloqueadores). Os **727 testes aprovados** correspondem a 554 anteriores + 128 I4b + 45 I4b.1. O launcher impediu pytest/Git na auditoria; a reprodução da suíte pelo operador humano (`727 passed in 4.48s`) é evidência fornecida pelo operador, não reproduzida pelo auditor. Dívidas técnicas opcionais aceitas, sem implementação; I4b/I4b.1 foi versionado e enviado em `aac8c10`. O **I5a/I5a.1 está tecnicamente concluído e aprovado** (`APPROVED` na [auditoria final](docs/I5A_FINAL_AUDIT.md), 4/4 achados resolvidos, 921 testes aprovados); versão mantida em 0.5.0 e versionamento do incremento pendente de aprovação humana (ver a seção do dashboard acima). **A interface I5b está entregue. I6 permanece não autorizado.**
+**Felipe Gustavo Sembay**
