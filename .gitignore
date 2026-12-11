@@ -83,3 +83,6 @@ secrets.*
 /frontend/coverage/
 /frontend/playwright-report/
 /frontend/test-results/
+
+# ComputaLens Python virtual environment
+/computalens/
