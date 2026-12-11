@@ -337,7 +337,7 @@ def test_v3_completed_session_produces_canonical_json_and_derived_markdown(make:
     assert {name: c["status"] for name, c in body["quality"]["checks"].items()} == {
         "integrity": "passed", "completeness": "passed", "conformance": "passed", "reproducibility": "inconclusive"}
     assert markdown == render_markdown(doc)
-    assert doc["execution"]["generator_version"] == __version__ == "0.5.0"
+    assert doc["execution"]["generator_version"] == __version__ == "0.6.0"
     assert doc["execution"]["outputs"]["markdown_sha256"] == "sha256:" + hashlib.sha256(markdown.encode()).hexdigest()
     assert doc["execution"]["limits"] == {"max_quality_bytes": 64 * MIB, "max_resources_bytes": 128 * MIB,
                                           "max_resources_lines": 200_000, "max_line_bytes": MIB,

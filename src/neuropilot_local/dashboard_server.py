@@ -2,9 +2,10 @@
 
 The listening socket is created and bound here, on a validated loopback address, before Uvicorn starts, so the
 application knows the bound address and effective port (port 0 for tests) and validates Host against them. No
-browser is opened, nothing is compiled or installed, and no static directory is served. SIGINT/SIGTERM stop the
-server in order (in-flight requests finish, the socket is closed) and the process exits normally; Uvicorn's
-re-raising of the captured signal is deliberately not reproduced. Imported only by the ``dashboard`` command (A01).
+browser is opened and nothing is compiled or installed; a static directory is served only when explicitly
+configured (I5b), never discovered. SIGINT/SIGTERM stop the server in order (in-flight requests finish, the socket
+is closed) and the process exits normally; Uvicorn's re-raising of the captured signal is deliberately not
+reproduced. Imported only by the ``dashboard`` command (A01).
 """
 
 import contextlib
@@ -18,7 +19,7 @@ from pathlib import Path
 
 import uvicorn
 
-from .dashboard_api import create_app
+from .dashboard_api import create_app, validate_static_dir
 from .dashboard_service import DashboardLimits, DashboardService
 from .errors import ValidationError
 from .paths import normalize_root
@@ -34,10 +35,12 @@ class ServerConfig:
     root: Path
     host: str
     port: int
+    static_dir: Path | None = None
 
 
-def validate_server_config(root: str | Path, host: str, port: int) -> ServerConfig:
-    """Explicit existing root, loopback-only IP host and port 0 (tests) or 1024–65535."""
+def validate_server_config(root: str | Path, host: str, port: int,
+                           static_dir: str | Path | None = None) -> ServerConfig:
+    """Explicit existing root, loopback-only IP host, port 0 (tests) or 1024–65535 and optional static directory."""
     if host == "localhost":
         host = "127.0.0.1"  # Resolved here, never through the system resolver.
     try:
@@ -52,7 +55,8 @@ def validate_server_config(root: str | Path, host: str, port: int) -> ServerConf
     normalized = normalize_root(root)
     if not normalized.is_dir():
         raise ValidationError("raiz de sessões inexistente ou não é diretório; o dashboard não a cria.")
-    return ServerConfig(root=normalized, host=str(address), port=port)
+    return ServerConfig(root=normalized, host=str(address), port=port,
+                        static_dir=None if static_dir is None else validate_static_dir(static_dir))
 
 
 class _ForegroundServer(uvicorn.Server):
@@ -85,15 +89,15 @@ class DashboardServer:
             self.socket.bind((config.host, config.port))
             self.socket.listen(64)
             self.socket.set_inheritable(False)
+            self.host, self.port = config.host, self.socket.getsockname()[1]
+            app = create_app(service, port=self.port, host=self.host, static_dir=config.static_dir)
         except BaseException:
             self.socket.close()
             raise
-        self.host, self.port = config.host, self.socket.getsockname()[1]
         shown = f"[{self.host}]" if family == socket.AF_INET6 else self.host
         self.url = f"http://{shown}:{self.port}/"
         self._server = _ForegroundServer(uvicorn.Config(
-            create_app(service, port=self.port, host=self.host), lifespan="off", log_level="warning",
-            access_log=False, server_header=False, proxy_headers=False,
+            app, lifespan="off", log_level="warning", access_log=False, server_header=False, proxy_headers=False,
             timeout_graceful_shutdown=SHUTDOWN_TIMEOUT_SECONDS))
 
     @property

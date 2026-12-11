@@ -1147,3 +1147,13 @@ Na verificação anterior, `pwd`, `ls -la` e `python --version` funcionaram; Pyt
 Não há aplicação ou suíte de testes executável identificada. Não foram instaladas dependências, executadas capturas, acionados dispositivos ou solicitadas permissões externas ao sandbox. O vídeo existente não comprova que NVENC funciona. As metas de desempenho, formatos e políticas de dados dependem do escopo original.
 
 A implementação permanece aguardando aprovação do usuário e reconciliação do prompt inicial.
+
+## Encerramento documental do I5b
+
+**Decisão humana:** parecer independente **APPROVED** aceito, com 0 CRITICAL, 0 HIGH, 0 MEDIUM, 3 LOW e 2 INFORMATIONAL. I5b e CP-5H encerrados documentalmente na versão 0.5.0. O auditor reproduziu diretamente **1.530 testes**: Python **1.037/1.037**, frontend **480/480** e classificador **13/13**. O operador executou **32/32 Playwright** em Chrome, em 14,006 s, com artefatos inspecionados pelo auditor. O executável Chrome estava indisponível no sandbox da auditoria. **Total acumulado: 1.562 aprovações**, sem duplicação dos cenários axe-core. Typecheck, inspeção estática e reprodutibilidade de quatro artefatos foram verificados pelo auditor.
+
+I5B-01 foi resolvido por reconciliação documental. I5B-02 e I5B-03 foram aceitos como dívidas técnicas e I5B-04/I5B-05 como limitações e premissas operacionais. Os históricos INCOMPLETE e FAILED permanecem preservados. O versionamento requer autorização específica e I6 permanece fora do escopo. [Decisão humana](I5B_AUTHORIZATION.md#decisão-humana--close-documental-do-i5b) · [Auditoria](I5B_AUDIT.md) · [Relatório de encerramento](I5B_IMPLEMENTATION_REPORT.md#estado-vigente--close-documental-do-i5b).
+
+## Metadados finais 0.6.0 do I5b
+
+Aprovada a atualização dos metadados Python e frontend de 0.5.0 para 0.6.0 e sua reconciliação documental. A evidência auditada de 1.562 aprovações continua atribuída à baseline 0.5.0. A versão 0.6.0 está aplicada na árvore de trabalho. Operações de versionamento em Git e I6 continuam fora da autorização.

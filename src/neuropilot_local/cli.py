@@ -61,14 +61,18 @@ def build_parser() -> argparse.ArgumentParser:
     dashboard = commands.add_parser(
         "dashboard", help="Servir em primeiro plano o dashboard local somente leitura (loopback).",
         description="Serve, somente em loopback e em primeiro plano, uma API local somente leitura sobre a raiz de "
-                    "sessões indicada; não abre navegador, não grava nem altera arquivos. Ctrl+C ou SIGTERM "
-                    "encerram de forma ordenada. Requer as dependências opcionais de requirements-dashboard.txt. "
+                    "sessões indicada e, somente com --static-dir, uma interface já compilada; não abre navegador, "
+                    "não compila, não grava nem altera arquivos. Ctrl+C ou SIGTERM encerram de forma ordenada. "
+                    "Requer as dependências opcionais de requirements-dashboard.txt. "
                     "Códigos de saída: 0 após encerramento ordenado; 1 em erro ou recusa; 2 em sintaxe inválida.")
     dashboard.add_argument("--root", required=True, help="Raiz de sessões existente, explicitamente autorizada.")
     dashboard.add_argument("--host", default="127.0.0.1",
                            help="Endereço loopback (127.0.0.0/8, ::1 ou localhost). Padrão: 127.0.0.1.")
     dashboard.add_argument("--port", type=int, default=8765,
                            help="Porta não privilegiada (1024–65535) ou 0 para porta efêmera. Padrão: 8765.")
+    dashboard.add_argument("--static-dir",
+                           help="Diretório da interface já compilada (index.html e assets/). Opcional e nunca "
+                                "descoberto automaticamente; sem ele, somente a página mínima e a API.")
     return parser
 
 
@@ -79,13 +83,14 @@ DASHBOARD_MISSING = ("Erro: dependências opcionais do dashboard ausentes (FastA
                      "delas.")
 
 
-def _dashboard_error(exc: Exception, root: str) -> str:
+def _dashboard_error(exc: Exception, *directories: str | None) -> str:
     """Operator message without host paths, credentials or raw diagnostics."""
     if not isinstance(exc, (NeuroPilotError, OSError)):
         return "Erro: falha inesperada no servidor do dashboard; detalhes não são exibidos."
     detail = exc.strerror if isinstance(exc, OSError) and exc.strerror else str(exc)
-    # The root as typed and as absolute; "." or "/" alone would redact ordinary punctuation.
-    private = tuple(path for path in (root, os.path.abspath(root)) if os.sep in path and path.strip("./"))
+    # Each directory as typed and as absolute; "." or "/" alone would redact ordinary punctuation.
+    private = tuple(path for typed in directories if typed for path in (typed, os.path.abspath(typed))
+                    if os.sep in path and path.strip("./"))
     return f"Erro: {sanitize_text(detail, private)}"
 
 
@@ -99,15 +104,15 @@ def _dashboard(args: argparse.Namespace) -> int:
         print(DASHBOARD_MISSING, file=sys.stderr)
         return 1
     try:
-        server = DashboardServer(validate_server_config(args.root, args.host, args.port))
+        server = DashboardServer(validate_server_config(args.root, args.host, args.port, args.static_dir))
     except (NeuroPilotError, OSError) as exc:
-        print(_dashboard_error(exc, args.root), file=sys.stderr)
+        print(_dashboard_error(exc, args.root, args.static_dir), file=sys.stderr)
         return 1
     print(f"Dashboard local somente leitura em {server.url} (Ctrl+C encerra).", flush=True)
     try:
         server.serve()
     except Exception as exc:  # No traceback reaches the operator; KeyboardInterrupt still exits 130.
-        print(_dashboard_error(exc, args.root), file=sys.stderr)
+        print(_dashboard_error(exc, args.root, args.static_dir), file=sys.stderr)
         return 1
     print("Dashboard encerrado.", file=sys.stderr)
     return 0

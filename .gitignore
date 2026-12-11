@@ -75,3 +75,11 @@ secrets.*
 .DS_Store
 *~
 *.swp
+
+# Artefatos locais do frontend (I5b)
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.vite/
+/frontend/coverage/
+/frontend/playwright-report/
+/frontend/test-results/

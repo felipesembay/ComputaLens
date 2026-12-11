@@ -1,0 +1,210 @@
+@import "tailwindcss";
+
+/*
+ * NeuroPilot — Local Observability Studio: tokens semânticos (CSS custom properties).
+ * Tema claro em :root; tema escuro em [data-theme="dark"] (definido por useTheme a partir da preferência
+ * claro/escuro/sistema). Contraste verificado automaticamente em tests/unit/contrast.test.ts.
+ * Somente fontes do sistema; nenhum recurso externo.
+ */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --border: #e2e8f0;
+  --input-border: #64748b;
+  --text: #0f172a;
+  --text-muted: #475569;
+  --link: #4338ca;
+  --primary: #4f46e5;
+  --primary-solid: #4f46e5;
+  --primary-foreground: #ffffff;
+  --focus-ring: #4f46e5;
+  --success: #16a34a;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --danger-solid: #b91c1c;
+  --danger-foreground: #ffffff;
+  --success-text: #166534;
+  --success-subtle: #dcfce7;
+  --warning-text: #92400e;
+  --warning-subtle: #fef3c7;
+  --danger-text: #991b1b;
+  --danger-subtle: #fee2e2;
+  --info-text: #3730a3;
+  --info-subtle: #e0e7ff;
+  --neutral-text: #334155;
+  --neutral-subtle: #f1f5f9;
+  --sidebar: #ffffff;
+  --sidebar-text: #475569;
+  --sidebar-active: #eef2ff;
+  --sidebar-text-active: #3730a3;
+  --sidebar-indicator: #4f46e5;
+}
+
+[data-theme="dark"] {
+  --bg: #0b1120;
+  --surface: #111827;
+  --surface-muted: #1f2937;
+  --border: #1f2a3c;
+  --input-border: #6b7280;
+  --text: #e5e7eb;
+  --text-muted: #9ca3af;
+  --link: #a5b4fc;
+  --primary: #6366f1;
+  --primary-solid: #4f46e5;
+  --primary-foreground: #ffffff;
+  --focus-ring: #818cf8;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --danger-solid: #b91c1c;
+  --danger-foreground: #ffffff;
+  --success-text: #4ade80;
+  --success-subtle: #052e16;
+  --warning-text: #fbbf24;
+  --warning-subtle: #451a03;
+  --danger-text: #f87171;
+  --danger-subtle: #450a0a;
+  --info-text: #a5b4fc;
+  --info-subtle: #1e1b4b;
+  --neutral-text: #cbd5e1;
+  --neutral-subtle: #1f2937;
+  --sidebar: #111827;
+  --sidebar-text: #9ca3af;
+  --sidebar-active: #1e1b4b;
+  --sidebar-text-active: #c7d2fe;
+  --sidebar-indicator: #818cf8;
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-input: var(--input-border);
+  --color-foreground: var(--text);
+  --color-muted-foreground: var(--text-muted);
+  --color-link: var(--link);
+  --color-primary: var(--primary);
+  --color-primary-solid: var(--primary-solid);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-ring: var(--focus-ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-danger-solid: var(--danger-solid);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-success-text: var(--success-text);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning-text: var(--warning-text);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-danger-text: var(--danger-text);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-info-text: var(--info-text);
+  --color-info-subtle: var(--info-subtle);
+  --color-neutral-text: var(--neutral-text);
+  --color-neutral-subtle: var(--neutral-subtle);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-text: var(--sidebar-text);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-text-active: var(--sidebar-text-active);
+  --color-sidebar-indicator: var(--sidebar-indicator);
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --animate-fade-in: np-fade-in 150ms ease-out;
+  --animate-slide-in-left: np-slide-in-left 200ms ease-out;
+  --animate-scale-in: np-scale-in 150ms ease-out;
+}
+
+@keyframes np-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes np-slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes np-scale-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.98);
+  }
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+  }
+
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  [data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  /* Trava a rolagem da página enquanto um diálogo modal está aberto (ver components/ui/dialog.tsx). */
+  html:has([data-dialog-overlay]) {
+    overflow: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    min-width: 320px;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Antes do JavaScript aplicar o tema, evita clarão branco quando o sistema está em modo escuro. */
+  @media (prefers-color-scheme: dark) {
+    html:not([data-theme]) {
+      color-scheme: dark;
+      background-color: #0b1120;
+    }
+  }
+
+  /* Números alinhados em tabelas, KPIs e identificadores. */
+  td,
+  th,
+  .numeric {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
