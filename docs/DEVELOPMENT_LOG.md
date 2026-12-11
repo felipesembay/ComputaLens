@@ -1,5 +1,118 @@
 # Registro de desenvolvimento
 
+<a id="encerramento-i5a"></a>
+
+## 2026-12-11 — Consolidação documental e encerramento técnico de I5a/I5a.1
+
+### Autorização e fontes oficiais
+
+**Aprovado pelo operador humano, Felipe Sembay:** consolidação exclusivamente documental nos seis documentos vigentes e retomada após a interrupção preventiva do Codex. A exigência anterior de reprodução local de pytest pelo Codex foi substituída, somente nesta consolidação, pelas evidências aceitas do operador e da auditoria independente. **Não executar pytest nesta retomada**, não modificar código, testes, dependências, configurações, contratos técnicos ou documentos históricos.
+
+Referências preservadas integralmente: [plano consolidado](I5_PLAN.md), [autorização original](I5_AUTHORIZATION.md), [implementação](I5A_IMPLEMENTATION_REPORT.md), [auditoria inicial](I5A_AUDIT.md), [autorização do hardening](I5A_HARDENING_AUTHORIZATION.md), [correções](I5A_REVIEW_FIXES.md) e [auditoria independente final](I5A_FINAL_AUDIT.md). O rascunho [I5_PLAN_draft.md](I5_PLAN_draft.md) e todas as entradas históricas abaixo permanecem integrais.
+
+### Parecer independente e decisão de encerramento
+
+**Evidência registrada pelo auditor independente (Gemini Carbon, identificado pelo operador), não reproduzida nesta retomada pelo Codex:** parecer final **`APPROVED`**, **quatro achados integralmente resolvidos** e **zero novos achados** (0 CRITICAL, 0 HIGH, 0 MEDIUM e 0 LOW).
+
+| Achado | Classificação final |
+| --- | --- |
+| I5A-01 — reconciliação documental | RESOLVED |
+| I5A-02 — endereço loopback e validação HTTP | RESOLVED |
+| I5A-03 — sanitização de erros da CLI | RESOLVED |
+| I5A-04 — respostas HEAD sem corpo ASGI | RESOLVED |
+
+O auditor reproduziu independentemente **`921 passed in 8.69s`** com `-W error -p no:cacheprovider`, além dos **885 anteriores** e **36 novos** isolados, confirmando preservação das dependências e arquivos protegidos. Contagem consolidada: **727 anteriores ao I5a + 158 I5a + 36 I5a.1 = 921 testes aprovados**.
+
+**Decisão humana:** I5a/I5a.1 **tecnicamente concluído e aprovado**, sem nova rodada de hardening. **Versão permanece 0.5.0; versionamento do incremento pendente de aprovação humana. I5b e I6 permanecem não autorizados. `experimental_evaluation = not_evaluated`.** Nenhuma avaliação experimental foi concluída.
+
+### Interrupção preventiva anterior do Codex (observado pelo agente)
+
+Na tentativa anterior, a baseline Git, os documentos e o `pip check` conferiram, mas a suíte deixou de avançar após **57 testes aprovados**, em `tests/test_dashboard_api.py::test_health`. O Codex interrompeu preventivamente a execução. Uma execução diagnóstica repetiu a espera no mesmo teste e também foi encerrada. A classificação dessa tentativa permanece **`INCOMPLETE`**: não é evidência de 921 testes reproduzidos pelo Codex.
+
+**Ausência de alterações na tentativa interrompida:** nenhum documento, código, teste, dependência ou outro arquivo público versionável foi alterado; **68/68 hashes SHA-256** permaneceram iguais e o inventário de **122 pacotes** não mudou. O HEAD e o stage foram preservados. Na abertura desta retomada, os mesmos 68 hashes foram reconferidos e continuavam idênticos.
+
+**Causa raiz não confirmada.** O bloqueio não foi reproduzido no terminal nativo, conforme relato do operador abaixo. O diagnóstico da espera não permite atribuir conclusivamente a causa ao sandbox, asyncio ou AnyIO, nem concluir defeito no produto.
+
+### Validações fornecidas pelo operador humano e aceitação formal
+
+**Evidências fornecidas por Felipe Sembay**, executadas no terminal nativo, fora do ambiente de execução do Codex, não reproduzidas pelo agente nesta retomada:
+
+| Escopo | Resultado fornecido | Código de saída |
+| --- | --- | --- |
+| `tests/test_dashboard_api.py::test_health` | **1 passed in 0.56s** | 0 |
+| `tests/test_dashboard_api.py` | **72 passed in 1.30s** | 0 |
+| Suíte completa | **921 passed in 9.10s** | 0 |
+
+O operador informou que todas as execuções usaram `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`, `-W error`, `-p no:cacheprovider` e limites explícitos de timeout. **Felipe aceitou formalmente esses resultados, em conjunto com a reprodução independente de 921 testes pelo Gemini Carbon, como evidência suficiente para esta tarefa documental**, autorizando sua retomada. Não se reclassifica a execução incompleta do Codex e não se recupera evidência histórica ausente. **Nenhum pytest foi executado nesta retomada.**
+
+### Checkpoint A e limitações remanescentes
+
+O Checkpoint A permanece **`INCOMPLETE — Historical evidence unavailable`**, com **aceitação humana formal** em D01 da autorização de hardening. Essa aceitação não cria logs de dry-run ou inventários pré-instalação e não o transforma em `PASSED`.
+
+Limitações aceitas da seção 9 da auditoria final, preservadas sem implementação adicional:
+
+- Uvicorn 0.56.0 fixado e sobrescrita de `capture_signals`; uso de `httpx.ASGITransport` complementado por testes reais loopback; `opentelemetry-api` obrigatória e inativa, sem SDK/exportadores; acoplamentos internos a `report.py` e `SessionStorage._session_dir`; consultas sem cache; ausência de Markdown bruto; resíduo herdado `I4B-06`; compatibilidade MKV/H.264 em navegadores não garantida e não verificada.
+- Tracebacks de exceções não tratadas durante requisições HTTP podem aparecer apenas no `stderr` local do Uvicorn, nunca nas respostas HTTP; raízes relativas de um componente sem separador não sofrem substituição literal; mensagens de exceções inesperadas em `serve()` omitem detalhes internos; bind IPv6 `::1` real não foi exercitado na suíte.
+- Diferenciar futuramente a CSP por tipo de rota é observação preventiva para o I5b, não autorizado, e não uma nova tarefa desta consolidação.
+
+As demais limitações históricas e pendências experimentais, incluindo CA-04 integral, cenários adicionais de CA-07 e experimento de 600 s, continuam preservadas. Nenhuma nova avaliação, captura, análise de gravação, instalação, acesso privado ou avanço a I5b/I6 ocorreu.
+
+### Escopo e estado da retomada (observado pelo agente)
+
+Baseline inicial confirmada: branch `main`, HEAD `aac8c10e7858d75b8a78f9fe4b1c5c054516b57d`, versão `0.5.0`, **sete arquivos rastreados modificados**, **dezessete não rastreados** e **stage vazio**. A auditoria final já estava disponível com **203 linhas, 26.125 bytes e 66 links relativos válidos**.
+
+Somente `AGENTS.md`, `README.md`, `ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/REQUIREMENTS.md` e este registro receberam edições nesta retomada. As alterações da implementação já presentes na árvore foram preservadas. Não houve stage, commit, fetch, pull ou push. As verificações próprias de Git, hashes, dependências, formatação e links são registradas abaixo, separadamente das evidências de testes fornecidas.
+
+### Verificações finais da retomada (observado diretamente pelo Codex)
+
+| Verificação | Resultado observado |
+| --- | --- |
+| `git status --short --untracked-files=all` | Sete rastreados modificados e dezessete não rastreados, mesmas entradas da baseline inicial; as edições desta retomada abrangem exclusivamente os seis documentos autorizados |
+| `git rev-parse HEAD` | `aac8c10e7858d75b8a78f9fe4b1c5c054516b57d`, inalterado; branch `main` |
+| `git diff --check` | Código 0, sem apontamentos |
+| `git diff --check aac8c10` | Código 0, sem apontamentos |
+| `neuropilot/bin/python -m pip check` | `No broken requirements found.`, código 0 |
+| Inventário de dependências antes/depois (`pip list --format=json`) | 122 pacotes, versões idênticas, sem instalação, atualização ou remoção |
+| SHA-256 de 68 arquivos públicos versionáveis, antes/depois | Somente os seis documentos autorizados diferem; 62 arquivos fora do escopo preservados, incluindo código, testes, requisitos, configurações públicas, planos, autorizações e auditorias |
+| Auditoria final integral | Hash inalterado; 203 linhas, 26.125 bytes e 66 links relativos válidos |
+| Links relativos da documentação | 891 destinos existentes, zero quebrados; nova âncora explícita `encerramento-i5a` validada |
+| Formatação dos seis documentos e dezessete não rastreados | Sem espaços/tabs finais, CRLF ou ausência de quebra de linha final |
+| Histórico do registro | Conteúdo anterior preservado integralmente abaixo, sem reescrita |
+| Stage e versão | Stage vazio; `__version__ = "0.5.0"` preservada |
+| pytest nesta retomada | **Não executado**, conforme decisão humana; resultados aceitos do operador e do auditor registrados separadamente acima |
+
+**Ressalva operacional sem impacto no resultado:** pip avisou que seu diretório de cache não era gravável e desativou o cache; `pip check` passou. Não foram alteradas permissões nem configurações do sistema. Não houve divergência material na baseline ou nos arquivos preservados. A limitação de reprodução da tentativa anterior do Codex continua `INCOMPLETE`, com causa raiz não confirmada; não foi convertida em resultado aprovado do agente.
+
+**Entrega:** consolidação documental e encerramento técnico concluídos. **Versionamento aguarda o operador humano.** Nenhum stage, commit, fetch, pull ou push; nenhum novo incremento iniciado. I5b/I6 continuam não autorizados e nenhuma avaliação experimental foi concluída.
+
+## 2026-12-10 — I5a.1: correções da auditoria do backend do dashboard (em execução, aguardando auditoria independente)
+
+**Fornecido pelo usuário:** auditoria independente do I5a, persistida em [I5A_AUDIT.md](I5A_AUDIT.md), `APPROVED WITH MINOR CHANGES` (0 CRITICAL, 0 HIGH, 2 MEDIUM, 2 LOW); autorização do I5a.1, persistida em [I5A_HARDENING_AUTHORIZATION.md](I5A_HARDENING_AUTHORIZATION.md) (D01–D08).
+
+**Checkpoint A:** permanece `INCOMPLETE — Historical evidence unavailable`. O operador aceitou formalmente a limitação histórica (D01); isso não recupera a evidência ausente.
+
+**Observado pelo agente antes das alterações:** `HEAD` `aac8c10`, Python 3.12.3, `pip check` sem dependências quebradas, 122 pacotes, `885 passed`.
+
+**RED → GREEN → REFACTOR:** `tests/test_dashboard_hardening.py` deu `32 failed, 4 passed` antes das correções (14 falhas reproduzindo os defeitos; 18 por ainda não existir o parâmetro `host` em `create_app`; os 4 aprovados são guardas de não regressão). Depois: `36 passed` e `921 passed` na suíte completa, repetida após a limpeza.
+
+**Correções:** `I5A-01` reconciliação documental; `I5A-02` `Host`/`Origin` coerentes com o endereço loopback vinculado; `I5A-03` erros do servidor sanitizados na CLI; `I5A-04` sem corpo ASGI em respostas a `HEAD`. Detalhes, verificações finais e limitações em [I5A_REVIEW_FIXES.md](I5A_REVIEW_FIXES.md).
+
+**O que não foi feito:** nenhuma instalação, dado privado, gravação, FFmpeg/FFprobe, sensor, rede externa, frontend, stage ou commit; I5b e I6 não iniciados; versão mantida em 0.5.0; `experimental_evaluation` permanece `not_evaluated`.
+
+## 2026-12-10 — I5a: backend do dashboard local (implementado, aguardando auditoria)
+
+**Aprovado pelo usuário:** autorização formal do I5a ([I5_AUTHORIZATION.md](I5_AUTHORIZATION.md)), decisões Q1–Q8 e ajustes A01–A06 do [plano consolidado](I5_PLAN.md). I5b, I6, versão 0.6.0, commits, fetch, pull e push não autorizados.
+
+**Reconciliação documental:** I4b/I4b.1 foi versionado e enviado em `aac8c10` (baseline do I5, versão 0.5.0, 727 testes). As menções a "versionamento aguarda aprovação humana" na entrada de encerramento do I4b abaixo descrevem o estado anterior a esse commit.
+
+**Observado pelo agente:** `HEAD` `aac8c10`, Python 3.12.3, `pip check` sem dependências quebradas, `727 passed` antes do código do I5a; dependências do dashboard (fastapi 0.167.0, pydantic 2.14.4, uvicorn 0.56.0 e 7 transitivas, incluindo `opentelemetry-api` exigida pelo FastAPI) já instaladas por sessão anterior do agente e fixadas em `requirements-dashboard.txt`; `requirements.txt` idêntico ao de `aac8c10`. **Desvio:** o Checkpoint A pré-instalação não tem registro persistido; restam apenas evidências indiretas (mtimes de `site-packages`, versões de `requirements.txt` intactas) — ver [relatório](I5A_IMPLEMENTATION_REPORT.md#5-checkpoints-a-b-e-c).
+
+**Implementado (escopo sintético):** `dashboard_service.py` (consulta somente leitura, projeção allowlisted de `report.json` consistente, fallback administrativo, disponibilidade por `lstat`, limites A06), `dashboard_schemas.py` (Pydantic v2, `extra="forbid"`), `dashboard_api.py` (GET/HEAD `/api/v1`, validação de `Host`/origem, cabeçalhos de segurança, envelope de erro sanitizado), `dashboard_server.py` (bind loopback, porta 0 para testes, encerramento ordenado por SIGINT/SIGTERM) e comando `dashboard` com importação localizada. Sem `resources/series`, Markdown bruto, diretório estático, frontend ou novas análises.
+
+**Testes:** RED (`85 failed, 3 passed, 70 errors` com esqueletos) → GREEN → REFACTOR; **885 aprovados** com `-W error` (727 anteriores intactos + 158 novos), três execuções consecutivas estáveis. Integração somente em loopback com raiz sintética em `tmp_path`.
+
+**Limitações:** `I4B-06` herdada; acoplamento a nomes privados de `report.py` e à API interna do Uvicorn; sem transação conjunta do par; custo de leitura por consulta sem cache; sem lock do gravador; compatibilidade de MKV/H.264 não verificada. **Estado:** implementação concluída, **não auditada**; aguarda auditoria independente (`docs/I5A_AUDIT.md`). Nenhuma gravação real, dado privado, sensor, FFmpeg/FFprobe, rede externa ou commit nesta sessão.
+
 <a id="encerramento-i4b"></a>
 
 ## 2026-12-10 — Encerramento documental de I4b/I4b.1 (0.5.0)

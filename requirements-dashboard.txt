@@ -1,0 +1,16 @@
+# Dependências opcionais do backend do dashboard local (I5a). Não fazem parte de requirements.txt.
+# Instalação (somente no ambiente virtual existente, sem atualizar pacotes já instalados):
+#   neuropilot/bin/python -m pip install -r requirements-dashboard.txt
+# Diretas: fastapi, pydantic (v2), uvicorn (sem extras). As demais são transitivas resolvidas e fixadas.
+# anyio, h11, idna e typing_extensions já constam do ambiente/requirements.txt e não são repetidas aqui.
+fastapi==0.167.0
+pydantic==2.14.4
+uvicorn==0.56.0
+# Transitivas efetivamente adicionadas pela resolução:
+annotated-doc==0.0.7
+annotated-types==0.8.0
+click==8.5.1
+opentelemetry-api==1.46.1
+pydantic_core==2.50.5
+starlette==1.10.0
+typing-inspection==0.4.5

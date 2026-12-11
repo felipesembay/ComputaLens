@@ -58,7 +58,59 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("session_id")
     report.add_argument("--replace", action="store_true",
                         help=f"Substituir {REPORT_JSON} e {REPORT_MD} existentes (sem transação conjunta).")
+    dashboard = commands.add_parser(
+        "dashboard", help="Servir em primeiro plano o dashboard local somente leitura (loopback).",
+        description="Serve, somente em loopback e em primeiro plano, uma API local somente leitura sobre a raiz de "
+                    "sessões indicada; não abre navegador, não grava nem altera arquivos. Ctrl+C ou SIGTERM "
+                    "encerram de forma ordenada. Requer as dependências opcionais de requirements-dashboard.txt. "
+                    "Códigos de saída: 0 após encerramento ordenado; 1 em erro ou recusa; 2 em sintaxe inválida.")
+    dashboard.add_argument("--root", required=True, help="Raiz de sessões existente, explicitamente autorizada.")
+    dashboard.add_argument("--host", default="127.0.0.1",
+                           help="Endereço loopback (127.0.0.0/8, ::1 ou localhost). Padrão: 127.0.0.1.")
+    dashboard.add_argument("--port", type=int, default=8765,
+                           help="Porta não privilegiada (1024–65535) ou 0 para porta efêmera. Padrão: 8765.")
     return parser
+
+
+DASHBOARD_DEPENDENCIES = ("fastapi", "pydantic", "pydantic_core", "uvicorn", "starlette", "annotated_types",
+                          "annotated_doc", "typing_inspection", "click", "h11", "anyio", "opentelemetry")
+DASHBOARD_MISSING = ("Erro: dependências opcionais do dashboard ausentes (FastAPI, Pydantic v2, Uvicorn). Instale "
+                     "requirements-dashboard.txt no ambiente virtual do projeto; os demais comandos não dependem "
+                     "delas.")
+
+
+def _dashboard_error(exc: Exception, root: str) -> str:
+    """Operator message without host paths, credentials or raw diagnostics."""
+    if not isinstance(exc, (NeuroPilotError, OSError)):
+        return "Erro: falha inesperada no servidor do dashboard; detalhes não são exibidos."
+    detail = exc.strerror if isinstance(exc, OSError) and exc.strerror else str(exc)
+    # The root as typed and as absolute; "." or "/" alone would redact ordinary punctuation.
+    private = tuple(path for path in (root, os.path.abspath(root)) if os.sep in path and path.strip("./"))
+    return f"Erro: {sanitize_text(detail, private)}"
+
+
+def _dashboard(args: argparse.Namespace) -> int:
+    """Imports the optional dependencies only here (A01); blocks in the foreground until stopped."""
+    try:
+        from .dashboard_server import DashboardServer, validate_server_config
+    except ImportError as exc:
+        if (exc.name or "").split(".")[0] not in DASHBOARD_DEPENDENCIES:
+            raise
+        print(DASHBOARD_MISSING, file=sys.stderr)
+        return 1
+    try:
+        server = DashboardServer(validate_server_config(args.root, args.host, args.port))
+    except (NeuroPilotError, OSError) as exc:
+        print(_dashboard_error(exc, args.root), file=sys.stderr)
+        return 1
+    print(f"Dashboard local somente leitura em {server.url} (Ctrl+C encerra).", flush=True)
+    try:
+        server.serve()
+    except Exception as exc:  # No traceback reaches the operator; KeyboardInterrupt still exits 130.
+        print(_dashboard_error(exc, args.root), file=sys.stderr)
+        return 1
+    print("Dashboard encerrado.", file=sys.stderr)
+    return 0
 
 
 REPORT_INTERRUPT_MESSAGES = {
@@ -151,6 +203,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         elif args.command == "report":
             document = report_session(args.root, args.session_id, replace=args.replace)
             result = _report_result(document, args.session_id)
+        elif args.command == "dashboard":
+            return _dashboard(args)
         else:
             storage = SessionStorage(args.root)
             result = storage.catalog() if args.command == "list" else storage.read(args.session_id)
