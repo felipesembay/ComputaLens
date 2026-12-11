@@ -1,4 +1,4 @@
-# Requisitos do MVP e aceitação
+# Requisitos do MVP e aceitação — ComputaLens
 
 ## Referência e classificação
 
@@ -29,7 +29,7 @@ Os requisitos RF, RNF e RES abaixo derivam do escopo aprovado. I0, I1/I1.1, I2/I
 | --- | --- | --- |
 | RNF-01 | Priorizar integridade e qualidade dos dados | CA-01 a CA-03; não declarar integridade apenas por metadados |
 | RNF-02 | Garantir rastreabilidade e reprodutibilidade experimental | Configuração efetiva, versões e protocolo registrados; CA-09 |
-| RNF-03 | Medir e limitar custo computacional | CA-04, separando máquina e processos do NeuroPilot |
+| RNF-03 | Medir e limitar custo computacional | CA-04, separando máquina e processos do ComputaLens |
 | RNF-04 | Controlar uso de armazenamento e preservar artefatos em falhas | CA-05 e CA-06 |
 | RNF-05 | Operar localmente e preservar privacidade | CA-08; sem transmissão de gravações |
 | RNF-06 | Manter arquitetura modular simples sem banco ou serviços distribuídos no MVP | Revisão de componentes e dependências |
@@ -81,14 +81,14 @@ Os requisitos RF, RNF e RES abaixo derivam do escopo aprovado. I0, I1/I1.1, I2/I
 
 Meta experimental inicial aprovada como alvo de validação futura: gravação manual de **600 s, 1920 × 1080, 60 FPS**. Esperados nominalmente 36.000 frames. Os limiares abaixo são propostas iniciais, não resultados obtidos nem garantias. Registrar resultado por critério e considerar inconclusiva qualquer medição insuficiente.
 
-Protocolo proposto: gravar região explicitamente confirmada, sem áudio, perfil inicial NVENC p4/CQ 23; medir 60 s de referência com simulador ativo sem gravador e depois a sessão de 600 s em cenário descrito. Reportar recursos globais e do NeuroPilot separadamente, sem atribuir diferenças entre cenas somente ao gravador. Medir FPS do simulador apenas se fonte existente e autorizada estiver disponível, sem integração ou injeção de comandos. Executar validação pesada depois da gravação. Uma execução demonstra viabilidade inicial; três execuções do mesmo protocolo são propostas para avaliar repetibilidade antes de encerrar o MVP.
+Protocolo proposto: gravar região explicitamente confirmada, sem áudio, perfil inicial NVENC p4/CQ 23; medir 60 s de referência com simulador ativo sem gravador e depois a sessão de 600 s em cenário descrito. Reportar recursos globais e do ComputaLens separadamente, sem atribuir diferenças entre cenas somente ao gravador. Medir FPS do simulador apenas se fonte existente e autorizada estiver disponível, sem integração ou injeção de comandos. Executar validação pesada depois da gravação. Uma execução demonstra viabilidade inicial; três execuções do mesmo protocolo são propostas para avaliar repetibilidade antes de encerrar o MVP.
 
 | ID | Tema | Limiar inicial proposto e método |
 | --- | --- | --- |
 | CA-01 | Integridade | FFprobe lê o stream H.264 e 1920 × 1080; decodificação completa por FFmpeg termina sem erros; timestamps de apresentação válidos e crescentes; checksum final verificável; sem truncamento silencioso |
 | CA-02 | Duração | Em parada programada aos 600 s, duração de vídeo entre 599 e 601 s; diferença entre duração do vídeo e intervalo monotônico da captura ≤ 1 s; inicialização medida separadamente |
 | CA-03 | Taxa de quadros | Média efetiva entre 59,4 e 60,6 FPS; contagem de frames compatível com duração × 60 com desvio ≤ 1%; nenhum intervalo de apresentação > 100 ms; perdas/duplicações reportadas pelo gravador ≤ 1%, quando observáveis. Sem contador confiável, essa parte é inconclusiva; taxa nominal isolada não aprova o critério |
-| CA-04 | Recursos | Amostragem 1 s com cobertura ≥ 95% das amostras esperadas; p95 de CPU da árvore NeuroPilot ≤ 20% da capacidade total da máquina, RSS p95 ≤ 1 GiB; RAM global máxima < 90% e VRAM global máxima < 95%. Reportar GPU geral e encoder p50/p95/máximo; não fixar teto isolado de utilização GPU, pois inclui o simulador. Sensor ausente torna o subcritério inconclusivo, não zero |
+| CA-04 | Recursos | Amostragem 1 s com cobertura ≥ 95% das amostras esperadas; p95 de CPU da árvore ComputaLens ≤ 20% da capacidade total da máquina, RSS p95 ≤ 1 GiB; RAM global máxima < 90% e VRAM global máxima < 95%. Reportar GPU geral e encoder p50/p95/máximo; não fixar teto isolado de utilização GPU, pois inclui o simulador. Sensor ausente torna o subcritério inconclusivo, não zero |
 | CA-05 | Armazenamento | Limite inicial de 4 GiB para vídeo final de 600 s; conferir tamanho real. Antes de iniciar, espaço livre ≥ 2 × orçamento do vídeo + 5 GiB (13 GiB para esse alvo), cobrindo remux e reserva; ao atingir reserva de 5 GiB durante gravação, iniciar parada controlada. Validar volume de destino, não usar 152 GiB históricos como valor atual |
 | CA-06 | Falhas | Testar configuração inválida, fonte indisponível, FFmpeg ausente/saída não zero, erro de escrita, sensor indisponível, manifesto inválido e espaço insuficiente; nenhuma falha pode gerar sucesso falso ou sobrescrever sessão; diagnóstico estruturado e catálogo restante utilizável |
 | CA-07 | Encerramento | Solicitação de parada idempotente; encerrar subprocesso e liberar recursos em ≤ 10 s em parada normal. Proposta: aguardar 5 s de finalização, escalar encerramento e confirmar até 10 s; se forçado ou vídeo inválido, marcar falha/interrupção, preservar artefatos e não aprovar integridade |

@@ -1,27 +1,7 @@
-# README asset inventory
+# ComputaLens public assets
 
-The README reuses the [NeuroPilot radar mark](../../frontend/public/assets/favicon.svg) directly from the frontend. The reference palette is background `#0B1120`, surface `#111827`, primary `#6366F1`, success `#22C55E`, warning `#F59E0B`, and error `#EF4444`. Keep the existing mark and rendered theme colors in screenshots.
+The [operator-supplied icon](brand/computalens-icon.svg) is the source for the [dashboard favicon](../../frontend/public/assets/favicon.svg), [horizontal wordmark](brand/wordmark-horizontal.svg), [dark](brand/wordmark-dark.svg) and [light](brand/wordmark-light.svg) variants, and [README hero](brand/hero.svg). All artwork uses local SVG geometry and system fonts.
 
-## Included
+The four illustrations cover [administrative architecture](diagrams/architecture.svg), [evidence and reports](diagrams/evidence.svg), [engineering review](diagrams/method.svg), and the [proposed ML workflow](diagrams/future.svg). Dashed outlines identify proposals.
 
-| Asset | Size | Use |
-| --- | --- | --- |
-| [catalog-dark.png](screenshots/catalog-dark.png) | 1366 × 900 | Hero and dark-theme administrative catalog |
-| [catalog-light.png](screenshots/catalog-light.png) | 1366 × 900 | Light-theme administrative catalog |
-| [mobile-navigation.png](screenshots/mobile-navigation.png) | 360 × 900 | Responsive dark-theme navigation drawer |
-
-The PNGs are unchanged attachments from the operator's native CP-5H Playwright run of the audited 0.5.0 build. They show synthetic administrative records. The [I5b audit](../I5B_AUDIT.md) records their provenance. The architecture and methodology diagrams are Mermaid blocks in the [README](../../README.md).
-
-## Awaiting operator captures
-
-Use an empty catalog or synthetic administrative fixtures for these views. Capture the page viewport without browser chrome, private paths, or stored recordings.
-
-| Proposed file under `docs/assets/screenshots/` | Route | Recommended viewport |
-| --- | --- | --- |
-| `overview-dark.png` | `/` | 1366 × 900 |
-| `overview-light.png` | `/` | 1366 × 900 |
-| `integrity.png` | `/integrity/{synthetic-session-id}` | 1366 × 900 |
-| `resources.png` | `/resources/{synthetic-session-id}` | 1366 × 900 |
-| `about.png` | `/about` | 1366 × 900 |
-
-Both language editions use local [version](brand/version.svg), [audit](brand/audit.svg), and [audited baseline](brand/baseline.svg) badges. Standalone diagram exports can go in `docs/assets/diagrams/` when needed.
+The [dark catalog](screenshots/catalog-dark.png), [light catalog](screenshots/catalog-light.png) and [mobile menu](screenshots/mobile-navigation.png) are historical screenshots of synthetic fixtures from the audited 0.5.0 interface. The desktop images are 1366 × 900 and the mobile image is 360 × 900. Both READMEs identify the former branding. Use the native capture instructions in the [rebranding report](../REBRANDING_REPORT.md) to refresh them.

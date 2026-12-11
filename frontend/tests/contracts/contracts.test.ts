@@ -50,7 +50,7 @@ describe("index.html de origem", () => {
   it("declara idioma, viewport e título da identidade visual", () => {
     expect(html).toMatch(/<html lang="pt-BR">/);
     expect(html).toMatch(/<meta name="viewport" content="width=device-width, initial-scale=1" \/>/);
-    expect(html).toContain("<title>NeuroPilot — Local Observability Studio</title>");
+    expect(html).toContain("<title>ComputaLens — Measure what performance costs.</title>");
   });
 
   it("não tem scripts inline, estilos inline, manipuladores de evento nem URLs externas", () => {

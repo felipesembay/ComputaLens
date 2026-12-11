@@ -281,7 +281,7 @@ class GpuStream:
 # --------------------------------------------------------------------------- CPU / RAM (psutil)
 
 class HostCollector:
-    """Global CPU/RAM plus the NeuroPilot process tree (this process, FFmpeg, nvidia-smi)."""
+    """Global CPU/RAM plus the ComputaLens process tree (this process, FFmpeg, nvidia-smi)."""
 
     def __init__(self, psutil_module: Any, root_pid: int, ffmpeg_pid: int) -> None:
         self.ps, self.root_pid, self.ffmpeg_pid = psutil_module, root_pid, ffmpeg_pid
@@ -487,7 +487,7 @@ class ResourceMonitor:
             "gpu_fields": self.gpu.plan.fields, "gpu_unsupported_fields": self.gpu.plan.unsupported,
             "gpu_unavailable": self.gpu.plan.unavailable_reason,
             "host_unavailable": self.host_error,
-            "tree_scope": "processo NeuroPilot e descendentes (FFmpeg, nvidia-smi)",
+            "tree_scope": "processo ComputaLens e descendentes (FFmpeg, nvidia-smi)",
             "ffmpeg_pid": self.ffmpeg_pid, "units": UNITS,
             "missing_value": "null com motivo em 'unavailable'; nunca zero substituto",
             "coverage_definitions": {

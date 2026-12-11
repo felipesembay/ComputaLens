@@ -20,8 +20,8 @@ describe("AppShell — landmarks e estrutura", () => {
 
   it("mostra a identidade visual", () => {
     renderApp("/");
-    expect(screen.getByText("NeuroPilot")).toBeInTheDocument();
-    expect(screen.getByText("Local Observability Studio")).toBeInTheDocument();
+    expect(screen.getByText("ComputaLens")).toBeInTheDocument();
+    expect(screen.getByText("Measure what performance costs.")).toBeInTheDocument();
   });
 
   it("link de salto é o primeiro foco e aponta para o conteúdo principal", async () => {
@@ -68,7 +68,7 @@ describe("navegação e rota ativa", () => {
     await user.keyboard("{Enter}");
     expect(await screen.findByRole("heading", { level: 1, name: "Recursos" })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
-    expect(document.title).toBe("Recursos · NeuroPilot — Local Observability Studio");
+    expect(document.title).toBe("Recursos · ComputaLens — Measure what performance costs.");
   });
 });
 

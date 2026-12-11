@@ -102,7 +102,7 @@ function Player({ sessionId, media }: { sessionId: string; media: MediaInfo }) {
   };
   return (
     <SectionCard title="Vídeo" description={media.artifact_name ? `Arquivo: ${media.artifact_name}` : undefined}>
-      {/* Gravações do NeuroPilot não têm áudio (MKV sem áudio); não há falas a legendar. */}
+      {/* Gravações do ComputaLens não têm áudio (MKV sem áudio); não há falas a legendar. */}
       <video
         key={sessionId}
         src={mediaUrl(sessionId)}

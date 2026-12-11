@@ -20,7 +20,7 @@ from .storage import SessionStorage
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m neuropilot_local",
-        description="NeuroPilot — sessões locais e gravação manual X11.",
+        description="ComputaLens — sessões locais e gravação manual X11.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
     for name, help_text in (

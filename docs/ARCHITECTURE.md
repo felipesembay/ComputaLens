@@ -1,4 +1,4 @@
-# Arquitetura do MVP
+# Arquitetura do MVP — ComputaLens
 
 ## Decisões aprovadas e propostas
 
@@ -55,7 +55,7 @@ Versão local 0.3.0. `resources.py` concentra coletores com dependências injet�
 - **Preflight de espaço** (`check_free_space`): sob o lock e antes de criar a sessão; abaixo de `min_free_bytes` ou não mensurável, recusa sem sessão (D5).
 - **StorageGuard**: thread daemon, verificação inicial síncrona e depois a cada 0,5 s. Abaixo de `reserve_bytes` → um único `request_graceful_stop` (SIGINT) ao FFmpeg; medição indisponível por ≥ 5 s → mesma parada com motivo `guard_unavailable` (D8). Exceção na própria thread também dispara a parada. O gatilho é registrado antes do sinal e removido se nada foi parado. Thread que não termina é reportada como `unresponsive`.
 - **ResourceMonitor**: thread daemon com agendamento por prazos monotônicos, sem acúmulo de atraso; amostra lenta conta ticks perdidos. Cria `resources.jsonl` com `O_EXCL|O_NOFOLLOW`, `flush` por linha e `fsync` no fechamento (D7). Parada limitada: `join` com timeout; se a thread não terminar, status `incomplete`, sem resumo, e a própria thread fecha o arquivo quando terminar. Início parcial fecha arquivo e nvidia-smi.
-- **HostCollector** (psutil, D1): CPU global, árvore do processo NeuroPilot e subárvore do FFmpeg, com denominadores explícitos (% de uma CPU lógica e % da capacidade total); linha de base de `cpu_percent` no início; processo novo → `warming_up`, processo encerrado → `process_gone`.
+- **HostCollector** (psutil, D1): CPU global, árvore do processo ComputaLens e subárvore do FFmpeg, com denominadores explícitos (% de uma CPU lógica e % da capacidade total); linha de base de `cpu_percent` no início; processo novo → `warming_up`, processo encerrado → `process_gone`.
 - **GpuStream** (D2/D2b): `--help-query-gpu` com timeout de 5 s antes da sessão define os campos suportados; um `nvidia-smi --query-gpu=… -lms` em sessão própria alimenta a última linha por GPU; dados com mais de 2 × intervalo + 1 s são `stale`; parada SIGTERM → SIGKILL limitada a ~3 s.
 
 `SessionManager(monitoring=...)` inicia a guarda e o monitor depois do spawn, antes de persistir `recording`; para FFmpeg primeiro, depois guarda e monitor. Sem `monitoring`, o contrato v2 de I2 é mantido apenas para compatibilidade; a CLI sempre usa I3.
@@ -119,7 +119,7 @@ Contêiner proposto para gravação: MKV local, seguido de remux para MP4 após 
 
 ## Recursos, qualidade e relatórios
 
-Proposta de amostragem a cada 1 s: CPU agregada e árvore de processos do gravador/monitor, RSS da árvore, RAM total, GPU utilização/VRAM/encoder quando expostos, espaço livre e crescimento dos artefatos. Reutilizar bibliotecas existentes apenas após verificar o ambiente; consultar ferramenta NVIDIA já disponível se compatível, sem instalar nada. Separar métricas de toda a máquina das atribuíveis ao NeuroPilot; os valores globais incluem o simulador.
+Proposta de amostragem a cada 1 s: CPU agregada e árvore de processos do gravador/monitor, RSS da árvore, RAM total, GPU utilização/VRAM/encoder quando expostos, espaço livre e crescimento dos artefatos. Reutilizar bibliotecas existentes apenas após verificar o ambiente; consultar ferramenta NVIDIA já disponível se compatível, sem instalar nada. Separar métricas de toda a máquina das atribuíveis ao ComputaLens; os valores globais incluem o simulador.
 
 Relatar fonte, unidade, timestamps, erros de coleta, contagem de amostras e cobertura. Calcular p50/p95/máximo com método documentado. Campos ausentes permanecem nulos com motivo. Não chamar um FPS nominal de FPS medido nem inferir ausência de perdas apenas porque o contêiner declara 60 FPS: analisar frames, PTS e progresso do gravador quando disponíveis. Frames duplicados inseridos para taxa constante podem ocultar perda de observações; registrar essa limitação. Conteúdo visual estático não prova congelamento.
 

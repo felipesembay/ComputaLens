@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 270" role="img" aria-labelledby="title">
+<title id="title">ComputaLens — Measure what performance costs.</title>
+<g font-family="system-ui, sans-serif">
+<defs><linearGradient id="night"><stop stop-color="#0B1120"/><stop offset="1" stop-color="#202746"/></linearGradient><pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#818CF8" opacity=".32"/></pattern></defs><rect x="0" y="0" width="1000" height="270" rx="20" fill="url(#night)" stroke="none" /><rect x="645" y="0" width="355" height="270" rx="20" fill="url(#grid)" stroke="none" /><text x="48" y="62" fill="#A5B4FC" font-size="17" font-weight="650" >COMPUTATIONAL OBSERVABILITY &amp; ML EFFICIENCY</text><text x="46" y="143" fill="#F8FAFC" font-size="69" font-weight="700" >ComputaLens</text><text x="49" y="204" fill="#E2E8F0" font-size="30" font-weight="450" >Measure what performance costs.</text><circle cx="821" cy="134" r="118" fill="#111827" stroke="#414D79"/><circle cx="821" cy="134" r="103" fill="none" stroke="#334155" stroke-dasharray="2 8"/><g transform="translate(737 50) scale(1.8)">
+<g fill="none" stroke="#818CF8">
+<circle cx="45" cy="45" r="35" stroke-width="3" opacity=".45"/>
+<circle cx="45" cy="45" r="27" stroke-width="4"/>
+<path d="M65 65L88 88" stroke-width="8" stroke-linecap="round"/>
+<path d="M45 3v8M3 45h8M79 45h8M45 79v8" stroke-width="3" stroke-linecap="round"/>
+</g>
+<rect x="29" y="44" width="9" height="15" rx="2" fill="#6366F1"/>
+<rect x="41" y="34" width="9" height="25" rx="2" fill="#818CF8"/>
+<rect x="53" y="24" width="9" height="35" rx="2" fill="#A5B4FC"/>
+</g>
+</g>
+</svg>

@@ -1,4 +1,4 @@
-# Orientações para agentes — NeuroPilot
+# Orientações para agentes — ComputaLens
 
 ## Referência e autorização por fase
 

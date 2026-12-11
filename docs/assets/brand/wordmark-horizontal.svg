@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 410 88" role="img" aria-labelledby="title">
+<title id="title">ComputaLens</title>
+<g font-family="system-ui, sans-serif">
+<g transform="translate(12 8) scale(0.76)">
+<g fill="none" stroke="#818CF8">
+<circle cx="45" cy="45" r="35" stroke-width="3" opacity=".45"/>
+<circle cx="45" cy="45" r="27" stroke-width="4"/>
+<path d="M65 65L88 88" stroke-width="8" stroke-linecap="round"/>
+<path d="M45 3v8M3 45h8M79 45h8M45 79v8" stroke-width="3" stroke-linecap="round"/>
+</g>
+<rect x="29" y="44" width="9" height="15" rx="2" fill="#6366F1"/>
+<rect x="41" y="34" width="9" height="25" rx="2" fill="#818CF8"/>
+<rect x="53" y="24" width="9" height="35" rx="2" fill="#A5B4FC"/>
+</g><text x="102" y="57" fill="#6366F1" font-size="39" font-weight="650" >ComputaLens</text>
+</g>
+</svg>

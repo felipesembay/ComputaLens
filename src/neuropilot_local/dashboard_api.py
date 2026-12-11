@@ -69,9 +69,9 @@ STATIC_DIR_INVALID = ("diretório estático: informe um diretório existente, se
                       "index.html regular.")
 INDEX_HTML = """<!DOCTYPE html>
 <html lang="pt-BR">
-<head><meta charset="utf-8"><title>NeuroPilot — Dashboard local (somente leitura)</title></head>
+<head><meta charset="utf-8"><title>ComputaLens — Dashboard local (somente leitura)</title></head>
 <body>
-<h1>NeuroPilot — Dashboard local</h1>
+<h1>ComputaLens — Dashboard local</h1>
 <p>Backend local somente leitura (I5a), acessível apenas em loopback. A interface gráfica (I5b) ainda não foi
 implementada; este servidor não compila nem instala nada.</p>
 <p>API versionada: <a href="/api/v1/health">/api/v1/health</a>, <a href="/api/v1/about">/api/v1/about</a>,
@@ -224,7 +224,7 @@ def create_app(service: DashboardService, *, port: int, host: str = "127.0.0.1",
     if type(port) is not int or not 1 <= port <= 65535:
         raise ValueError("port: porta TCP efetiva (1–65535)")
     interface_dir = None if static_dir is None else validate_static_dir(static_dir)
-    app = FastAPI(title="NeuroPilot — Dashboard local (somente leitura)", version=current_version(),
+    app = FastAPI(title="ComputaLens — Dashboard local (somente leitura)", version=current_version(),
                   docs_url=None, redoc_url=None, swagger_ui_oauth2_redirect_url=None,  # No CDN-based pages.
                   openapi_url="/api/v1/openapi.json")
     max_bytes = service.limits.max_response_bytes

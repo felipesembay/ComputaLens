@@ -1,4 +1,4 @@
-# Roadmap incremental — NeuroPilot
+# Roadmap incremental — ComputaLens
 
 ## Estado e regras de avanço
 

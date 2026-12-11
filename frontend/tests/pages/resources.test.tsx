@@ -23,11 +23,11 @@ describe("Recursos — estatísticas consolidadas", () => {
     expect(api.calls.some((call) => call.includes("series"))).toBe(false);
   });
 
-  it("separa máquina, árvore NeuroPilot e crescimento do vídeo", async () => {
+  it("separa máquina, árvore ComputaLens e crescimento do vídeo", async () => {
     mockApi(sessionRoutes());
     renderApp(`/resources/${SESSION_COMPLETE}`);
     const host = await group("Máquina (global)");
-    const tree = screen.getByRole("region", { name: "Árvore NeuroPilot" });
+    const tree = screen.getByRole("region", { name: "Árvore ComputaLens" });
     const video = screen.getByRole("region", { name: "Crescimento do vídeo" });
     expect(host).toHaveTextContent("cpu.global.percent_total");
     expect(host).not.toHaveTextContent("mem.tree.rss_bytes");

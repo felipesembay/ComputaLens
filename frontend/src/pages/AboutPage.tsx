@@ -47,7 +47,7 @@ function AboutContent({ about, health }: { about: About; health: QueryState<Heal
       <SectionCard title="Versão e ambiente">
         <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 xl:grid-cols-3">
           <div className="flex flex-col gap-0.5">
-            <dt className="text-xs text-muted-foreground">Versão do NeuroPilot</dt>
+            <dt className="text-xs text-muted-foreground">Versão do ComputaLens</dt>
             <dd className="font-mono">{about.version}</dd>
           </div>
           <div className="flex flex-col gap-0.5">

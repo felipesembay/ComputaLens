@@ -92,7 +92,7 @@ FIXED_WARNINGS = (
     "entre postos (posição (n − 1)·q), desvio padrão populacional, aritmética exata (Fraction) arredondada a 6 casas; "
     "a amostra final é apresentada separadamente e valores ausentes permanecem null, nunca zero.",
     "Métricas globais da máquina incluem outros processos (por exemplo, o simulador); a soma de RSS da árvore "
-    "NeuroPilot pode contar memória compartilhada mais de uma vez.",
+    "de processos pode contar memória compartilhada mais de uma vez.",
 )
 
 
@@ -852,7 +852,7 @@ def render_markdown(document: dict[str, Any]) -> str:
     if (not isinstance(document, dict) or not _is_schema(document.get("schema_version"), REPORT_SCHEMA)
             or document.get("kind") != REPORT_KIND or not isinstance(document.get("report"), dict)
             or not isinstance(document.get("report_digest"), str)):
-        raise ValueError("documento não é um relatório NeuroPilot de schema 1")
+        raise ValueError("documento não é um relatório de sessão de schema 1")
     report, digest = document["report"], document["report_digest"]
     session = report["session"]
     lines = [

@@ -24,12 +24,12 @@ const GROUPS: ReadonlyArray<{ key: string; title: string; description: string }>
   {
     key: "host_global",
     title: "Máquina (global)",
-    description: "Uso global da máquina durante a sessão; inclui outros processos além do NeuroPilot.",
+    description: "Uso global da máquina durante a sessão; inclui outros processos além do ComputaLens.",
   },
   {
     key: "neuropilot_tree",
-    title: "Árvore NeuroPilot",
-    description: "Processos do NeuroPilot, incluindo o FFmpeg iniciado pela gravação.",
+    title: "Árvore ComputaLens",
+    description: "Processos do ComputaLens, incluindo o FFmpeg iniciado pela gravação.",
   },
   {
     key: "video_growth",

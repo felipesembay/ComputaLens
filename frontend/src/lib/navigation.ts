@@ -3,8 +3,8 @@ import { matchPath } from "react-router-dom";
 
 import { isSessionId } from "./guards";
 
-export const APP_NAME = "NeuroPilot";
-export const APP_TAGLINE = "Local Observability Studio";
+export const APP_NAME = "ComputaLens";
+export const APP_TAGLINE = "Measure what performance costs.";
 export const APP_TITLE = `${APP_NAME} — ${APP_TAGLINE}`;
 
 /**

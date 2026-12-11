@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * NeuroPilot — Local Observability Studio: tokens semânticos (CSS custom properties).
+ * ComputaLens — Measure what performance costs.: tokens semânticos (CSS custom properties).
  * Tema claro em :root; tema escuro em [data-theme="dark"] (definido por useTheme a partir da preferência
  * claro/escuro/sistema). Contraste verificado automaticamente em tests/unit/contrast.test.ts.
  * Somente fontes do sistema; nenhum recurso externo.

@@ -1,4 +1,3 @@
-import { Radar } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { APP_NAME, APP_TAGLINE } from "@/lib/navigation";
@@ -20,9 +19,7 @@ export function Brand({ compact = false, className, onNavigate }: BrandProps) {
       aria-label={compact ? `${APP_NAME} — ${APP_TAGLINE}: ir para a visão geral` : undefined}
       className={cn("flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-ring", className)}
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary-solid text-primary-foreground">
-        <Radar aria-hidden="true" className="size-4.5" />
-      </span>
+      <img src="/assets/favicon.svg" alt="" className="size-8 shrink-0" />
       {compact ? null : (
         <span className="flex min-w-0 flex-col leading-tight">
           <span className="truncate text-sm font-semibold">{APP_NAME}</span>
