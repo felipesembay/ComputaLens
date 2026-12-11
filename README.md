@@ -1,4 +1,5 @@
 <div align="center">
+  <p><strong>English</strong> · <a href="README.pt-BR.md" hreflang="pt-BR">Português (Brasil)</a></p>
   <img src="frontend/public/assets/favicon.svg" width="64" height="64" alt="NeuroPilot radar mark">
   <h1>NeuroPilot</h1>
   <p><strong>Local Observability Studio</strong></p>
